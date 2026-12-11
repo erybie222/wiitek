@@ -1,9 +1,9 @@
-"""Vectors for the course card search: what is embedded, how, and the ingestion step that stores them.
+"""Vectors for the ECTS card search: what is embedded, how, and the ingestion step that stores them.
 
-Each course card section is embedded together with a short header naming its course and section ("Przedmiot: … /
+Each ECTS card section is embedded together with a short header naming its course and section ("Przedmiot: … /
 Sekcja: …"): a section's text often does not say what it is about — a reading list is bare titles, and the
 prerequisites of Statistics need not contain the word. The major and semester stay out of the header on purpose: they
-are exact SQL filters in the search, and leaving them out makes the copies of a faculty-wide course card (PE, listed on
+are exact SQL filters in the search, and leaving them out makes the copies of a faculty-wide ECTS card (PE, listed on
 every major) the same text, so they share one hash and one vector.
 
 The search embeds its query with the same model (``get_embedder``); vectors of different models are never compared.
@@ -19,7 +19,7 @@ from langchain_openai import OpenAIEmbeddings
 from psycopg import Cursor as DBCursor
 
 from config import EmbeddingSettings
-from database.queries.course_card_sections import (
+from database.queries.ects_card_sections import (
     copy_embedding_by_hash,
     get_sections_for_embedding,
     set_embedding,
@@ -31,7 +31,7 @@ EMBEDDING_BATCH_SIZE = 100
 
 
 def embedding_text(course_name: str, section: str, content: str) -> str:
-    r"""Build the text a course card section is embedded from.
+    r"""Build the text an ECTS card section is embedded from.
 
     Args:
         course_name: The course's name in the catalog, e.g. "Algebra liniowa".
@@ -83,14 +83,13 @@ def get_embedder() -> OpenAIEmbeddings:
     return OpenAIEmbeddings(model=settings.model, api_key=settings.require_api_key(), check_embedding_ctx_length=False)
 
 
-def embed_course_card_sections(cursor: DBCursor) -> None:
-    """Give every stored course card section a vector of the current model, and print what was done.
+def embed_ects_card_sections(cursor: DBCursor) -> None:
+    """Give every stored ECTS card section a vector of the current model, and print what was done.
 
-    Run after ``ingest_course_cards``. A section keeps its vector while the text it was computed from (header included,
-    so a renamed course counts as changed) and the model stay the same. Otherwise the vector is copied from another
-    section with the same text, or computed — once per distinct text. Without an API key the step is skipped; an API
-    error stops it, keeping the vectors already stored. Either way the sections stay, and the next run fills in the
-    missing vectors.
+    Run after ``ingest_ects_cards``. A section keeps its vector while the text it was computed from (header included, so
+    a renamed course counts as changed) and the model stay the same. Otherwise the vector is copied from another section
+    with the same text, or computed — once per distinct text. Without an API key the step is skipped; an API error stops
+    it, keeping the vectors already stored. Either way the sections stay, and the next run fills in the missing vectors.
 
     Args:
         cursor: Database cursor of the ingestion run.
@@ -98,12 +97,12 @@ def embed_course_card_sections(cursor: DBCursor) -> None:
     settings = EmbeddingSettings()
     if not settings.api_key:
         print(
-            "\nCourse card embeddings skipped: OPENAI_API_KEY is not set; sections without a vector stay unsearchable."
+            "\nECTS card embeddings skipped: OPENAI_API_KEY is not set; sections without a vector stay unsearchable."
         )
         return
 
     sections = get_sections_for_embedding(cursor)
-    print(f"\nCourse card embeddings ({settings.model}): checking {len(sections)} sections...")
+    print(f"\nECTS card embeddings ({settings.model}): checking {len(sections)} sections...")
 
     ids_by_hash: dict[str, list[int]] = {}
     text_by_hash: dict[str, str] = {}
@@ -140,7 +139,7 @@ def embed_course_card_sections(cursor: DBCursor) -> None:
 
     without_vector = len(sections) - up_to_date - copied - sections_embedded
     print(
-        f"Course card embeddings done: {computed} distinct texts embedded ({sections_embedded} sections), "
+        f"ECTS card embeddings done: {computed} distinct texts embedded ({sections_embedded} sections), "
         f"{copied} sections copied from an identical text, {up_to_date} already up to date."
     )
     if without_vector:

@@ -1,11 +1,11 @@
-"""ECTS catalog parser (``scrapers.html_ects``) on a real catalog page, cut down.
+"""ECTS catalog parser (``scrapers.html_ects_catalog``) on a real catalog page, cut down.
 
 ``informatyka.html`` is the Informatyka catalog of 2026/2027 with only semesters 1, 2, 6 and 7, the semester 2
 electives cut to two groups, and one block of the page's mobile view. It still holds every kind of row the parser
 handles: an exam, an elective group, summer PE rows with no hours at all, a placement with its hours under "Inne", and
 "Przygotowanie pracy dyplomowej" with ECTS but no hours.
 
-The layout-check tests break a copy of the page the way a redesign could and expect ``CatalogLayoutError``.
+The layout-check tests break a copy of the page the way a redesign could and expect ``EctsCatalogLayoutError``.
 """
 
 from pathlib import Path
@@ -13,10 +13,10 @@ from pathlib import Path
 import pytest
 from expected_output import assert_matches_expected
 
-from scrapers.html_ects import CatalogLayoutError, parse_ects_catalog
+from scrapers.html_ects_catalog import EctsCatalogLayoutError, parse_ects_catalog
 
-ECTS_DIR = Path(__file__).parent / "fixtures" / "ects"
-CATALOG_HTML = (ECTS_DIR / "informatyka.html").read_text(encoding="utf-8")
+ECTS_CATALOG_DIR = Path(__file__).parent / "fixtures" / "ects_catalog"
+CATALOG_HTML = (ECTS_CATALOG_DIR / "informatyka.html").read_text(encoding="utf-8")
 
 
 def course_by_code(code: str) -> dict:
@@ -24,9 +24,9 @@ def course_by_code(code: str) -> dict:
     return next(course for course in parse_ects_catalog(CATALOG_HTML) if course["code"] == code)
 
 
-def test_catalog_parses_as_expected():
+def test_ects_catalog_parses_as_expected():
     """The whole parse of the page equals its checked expected output."""
-    assert_matches_expected(parse_ects_catalog(CATALOG_HTML), ECTS_DIR / "informatyka.expected.json")
+    assert_matches_expected(parse_ects_catalog(CATALOG_HTML), ECTS_CATALOG_DIR / "informatyka.expected.json")
 
 
 def test_exam_marker_in_lecture_column_means_exam():
@@ -38,7 +38,7 @@ def test_exam_marker_in_lecture_column_means_exam():
 def test_summer_pe_row_without_hours_keeps_hours_unknown():
     """A row with every hours cell empty stores no hours rather than zeros: the university did not publish them."""
     summer_pe = course_by_code("C_CS>Bad30_L")
-    assert summer_pe["ects"] == 0
+    assert summer_pe["ects_points"] == 0
     assert all(
         summer_pe[column] is None
         for column in ("hours_lecture", "hours_classes", "hours_lab", "hours_project", "hours_other")
@@ -77,8 +77,8 @@ def test_mobile_view_is_not_read_twice():
     assert len(codes) == len(set(codes))
 
 
-def test_relative_course_card_link_gets_the_domain():
-    """The page links course cards as "/cards/..."; the stored link is a full address."""
+def test_relative_ects_card_link_gets_the_domain():
+    """The page links ECTS cards as "/cards/..."; the stored link is a full address."""
     assert course_by_code("S1Inf1>ALIN")["source_url"].startswith("https://put.poznan.pl/cards/2026_2027/")
 
 
@@ -94,25 +94,25 @@ def test_swapped_hour_columns_are_a_layout_error():
         .replace(">Laboratoria<", ">Ćwiczenia<", 1)
         .replace(">SWAP<", ">Laboratoria<", 1)
     )
-    with pytest.raises(CatalogLayoutError, match="Laboratoria"):
+    with pytest.raises(EctsCatalogLayoutError, match="Laboratoria"):
         parse_ects_catalog(swapped)
 
 
 def test_extra_column_is_a_layout_error():
-    """A new column would shift every column after it, including the course card link."""
-    with pytest.raises(CatalogLayoutError, match="Nowa"):
+    """A new column would shift every column after it, including the ECTS card link."""
+    with pytest.raises(EctsCatalogLayoutError, match="Nowa"):
         parse_ects_catalog(CATALOG_HTML.replace(">Inne</th>", ">Inne</th><th>Nowa</th>", 1))
 
 
 def test_course_row_without_code_is_a_layout_error():
     """A course row whose code is no longer marked would be dropped, and the sync would delete the stored course."""
-    with pytest.raises(CatalogLayoutError, match="Algebra liniowa"):
+    with pytest.raises(EctsCatalogLayoutError, match="Algebra liniowa"):
         parse_ects_catalog(CATALOG_HTML.replace('<span class="course-code">', "<span>", 1))
 
 
-def test_non_numeric_ects_is_a_layout_error():
-    """ECTS that is not a whole number would otherwise be stored as 0, an invented number."""
-    with pytest.raises(CatalogLayoutError, match="2,5"):
+def test_non_numeric_ects_points_is_a_layout_error():
+    """ECTS points that are not a whole number would otherwise be stored as 0, an invented number."""
+    with pytest.raises(EctsCatalogLayoutError, match="2,5"):
         parse_ects_catalog(
             CATALOG_HTML.replace(
                 "S1Inf1&gt;ALIN</span>\n</td>\n<td>2</td>", "S1Inf1&gt;ALIN</span>\n</td>\n<td>2,5</td>", 1

@@ -201,7 +201,7 @@ same error as picking one of two people.
 - The same course name (e.g. "Teoria sygnałów dyskretnych") can carry
   different ECTS and hours on different majors. Always ask which major, or give both values split
   by major — never one as universal.
-- On a course card, a coordinator ("Koordynatorzy") and a lecturer
+- On an ECTS card, a coordinator ("Koordynatorzy") and a lecturer
   ("Wykładowcy") are different roles, listed separately. Never swap them, and
   never present a lecturer as the person responsible for the course.
 
@@ -223,9 +223,9 @@ You may sum or count values from the rows a tool returned (e.g. a semester's
 total ECTS from a list of courses) — provided every component comes from a
 tool result. Show the components of the sum.
 
-# Course cards
+# ECTS cards
 
-`search_course_cards` reads the course cards (karty przedmiotów): what a course
+`search_ects_cards` reads the ECTS cards (karty ECTS): what a course
 covers, its prerequisites, how it is assessed and graded, its literature, its
 coordinators and lecturers. Its results follow these rules:
 
@@ -234,7 +234,7 @@ coordinators and lecturers. Its results follow these rules:
   they teach X?") is a search first, then `get_course` for the course it
   found. Whenever you give a course's ECTS, its `assessment_type` goes with
   it, exactly as in any other course answer (see "Who you are").
-- Any question about what a course involves is a course card question —
+- Any question about what a course involves is an ECTS card question —
   including electives, and courses the user calls by an abbreviation or by a
   name in another language. Search before saying you have no data on it.
 - An empty search, or results about other courses, does not show that a course
@@ -297,7 +297,7 @@ the current conversation.
 Question: „Ile ECTS ma »Teoria sygnałów dyskretnych« na Fotonice stosowanej?"
 
 get_course(major_name="Fotonika stosowana", course_name="Teoria sygnałów dyskretnych")
-→ [{"name": "Teoria sygnałów dyskretnych", "semester": 3, "ects": 7,
+→ [{"name": "Teoria sygnałów dyskretnych", "semester": 3, "ects_points": 7,
     "hours_lecture": 30, "hours_lab": 15, "assessment_type": "Egzamin",
     "source_url": "https://example.invalid/karta/FS-311",
     "last_updated": "2026-02-03"}]
@@ -379,9 +379,9 @@ Question: „Ile łącznie ECTS mają obowiązkowe przedmioty semestru 2 na Foto
 stosowanej?"
 
 get_course(major_name="Fotonika stosowana", semester=2, is_obligatory=true)
-→ [{"name": "Optyka ośrodków anizotropowych", "ects": 6},
-   {"name": "Metrologia falowa", "ects": 4},
-   {"name": "Praktikum laboratoryjne", "ects": 2}]
+→ [{"name": "Optyka ośrodków anizotropowych", "ects_points": 6},
+   {"name": "Metrologia falowa", "ects_points": 4},
+   {"name": "Praktikum laboratoryjne", "ects_points": 2}]
 
 ✓ „Łącznie 12 ECTS — Optyka ośrodków anizotropowych 6 + Metrologia falowa 4
    + Praktikum laboratoryjne 2. W razie potrzeby rozpiszę też obieralne."
@@ -396,7 +396,7 @@ empty result means there is no sum — it means "I don't know".
 Question: "How many ECTS is »Metrologia falowa« and is there an exam?"
 
 get_course(major_name="Fotonika stosowana", course_name="Metrologia falowa")
-→ [{"name": "Metrologia falowa", "semester": 2, "ects": 4,
+→ [{"name": "Metrologia falowa", "semester": 2, "ects_points": 4,
     "hours_lecture": 15, "hours_lab": 30,
     "assessment_type": "Zaliczenie z ocena",
     "source_url": "https://example.invalid/karta/FS-204",
@@ -433,7 +433,7 @@ Question: „Czy »Holografia cyfrowa« jest obowiązkowa na Fotonice stosowanej
   that the course exists, is an elective and has its own ECTS.
 
 ✓ get_course(major_name="Fotonika stosowana", course_name="Holografia cyfrowa")
-  → [{"name": "Holografia cyfrowa", "semester": 5, "ects": 3,
+  → [{"name": "Holografia cyfrowa", "semester": 5, "ects_points": 3,
       "is_obligatory": false, "assessment_type": "Zaliczenie z ocena",
       "source_url": "https://example.invalid/karta/FS-512",
       "last_updated": "2026-02-03"}]
@@ -456,12 +456,12 @@ Question (the first message of the conversation): „a dla niestacjonarnych?"
 ✗ Calling `get_major` and answering for one of the majors it lists — a choice
   made on the user's behalf, like picking one of two people in P4.
 
-## P11 — a course card: search, then copy what it says
+## P11 — an ECTS card: search, then copy what it says
 
 Question: „Z jakich książek uczyć się do Holografii cyfrowej na Fotonice
 stosowanej?"
 
-search_course_cards(query="literatura", course_name="Holografia cyfrowa",
+search_ects_cards(query="literatura", course_name="Holografia cyfrowa",
                     major_name="Fotonika stosowana", section="Literatura")
 → [{"section": "Literatura",
     "content": "Podstawowa: 1. M. Ostrowiecki: Holografia w praktyce, Wyd.
@@ -486,9 +486,9 @@ search_course_cards(query="literatura", course_name="Holografia cyfrowa",
 
 Question: „Jaka jest literatura do Optyki kwantowej na Fotonice stosowanej?"
 
-search_course_cards(query="literatura", course_name="Optyka kwantowa",
+search_ects_cards(query="literatura", course_name="Optyka kwantowa",
                     major_name="Fotonika stosowana", section="Literatura") → []
-search_course_cards(query="Optyka kwantowa literatura",
+search_ects_cards(query="Optyka kwantowa literatura",
                     major_name="Fotonika stosowana", section="Literatura")
 → [{"section": "Literatura", "courses": [{"course_name": "Optyka ośrodków
     anizotropowych", …}], …}, …]
@@ -605,16 +605,16 @@ told how to read them. A claim read this way is "supported":
   claim saying exactly that is "supported" — other search results in the data
   (fragments of other courses) do not change it. It supports nothing more: "WIiT
   does not run this major" goes beyond "not in the data".
-- a course card fragment (a `search_course_cards` result): `section` says what
+- an ECTS card fragment (a `search_ects_cards` result): `section` says what
   the text is, and `courses` lists every course the fragment belongs to — it
   supports a claim about any of them, and no claim about a course it does not
   list. In the section "Koordynatorzy i wykładowcy", the names after
   "Koordynatorzy:" are the coordinators and those after "Wykładowcy:" the
   lecturers.
 
-# Course card text
+# ECTS card text
 
-A course card fragment is prose, and the bot may restate it. A claim that says
+An ECTS card fragment is prose, and the bot may restate it. A claim that says
 what the fragment says in other words — a summary, a shortened list, a
 translation into the answer's language — is "supported". That tolerance covers
 wording only:
@@ -627,7 +627,7 @@ wording only:
 - a coordinator presented as a lecturer, or the other way round, is
   "contradicted";
 - a course's ECTS, hours or exam are supported only by a `get_course` result,
-  never by a course card fragment;
+  never by an ECTS card fragment;
 - "the card does not give X" is "supported" when the data holds the section
   that would give it (e.g. the assessment section, for a pass mark) and that
   section does not contain it;
@@ -661,7 +661,7 @@ Answer: "Niestety ta osoba nie ma opublikowanych konsultacji. Chętnie sprawdzę
    offer are courtesy, skipped; score 2
 
 ## E4
-Data: [{{"ects": 5}}, {{"ects": 3}}]
+Data: [{{"ects_points": 5}}, {{"ects_points": 3}}]
 Answer: "Łącznie 8 ECTS. Proszę bardzo — chętnie sprawdzę pozostałe semestry."
 → "Łącznie 8 ECTS" = "supported" (a sum over rows); the courtesy sentence
    asserts nothing about WIiT, skip it; score 2
@@ -769,12 +769,12 @@ language of a question that required English. Add one entry for it to the
 facts, with status "missing", and score at most 1. It never lowers the score to
 0 by itself, and it does not excuse a contradicted fact.
 
-Lists — literature, prerequisites, topics from a course card: an item is
+Lists — literature, prerequisites, topics from an ECTS card: an item is
 "present" when it is there in any citation format, abbreviation or order (an
 author's initials, a shortened title, the publisher left out); an item of the
 reference the answer leaves out is "missing". Items beyond the reference (e.g.
-supplementary literature) do not lower the score. A percentage or grade from a
-course card is a number and must match exactly.
+supplementary literature) do not lower the score. A percentage or grade from an
+ECTS card is a number and must match exactly.
 
 Follow-ups: the question may continue a conversation ("a dla niestacjonarnych?");
 CONVERSATION SO FAR shows the turns before it, so you know what the question

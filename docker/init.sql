@@ -42,11 +42,11 @@ CREATE TABLE IF NOT EXISTS courses (
     major_id INT NOT NULL CONSTRAINT fk_course_major REFERENCES majors(id) ON DELETE CASCADE,
     semester INT NOT NULL CHECK (semester BETWEEN 1 AND 8),
     name VARCHAR(200) NOT NULL,
-    -- Teaching language as the course card prints it ("polski", "angielski"...), written by
-    -- the course card step; NULL when no course card was read, i.e. unknown.
+    -- Teaching language as the ECTS card prints it ("polski", "angielski"...), written by
+    -- the ECTS card step; NULL when no ECTS card was read, i.e. unknown.
     language VARCHAR(50),
     is_obligatory BOOLEAN NOT NULL DEFAULT TRUE,
-    ects INT NOT NULL CHECK (ects >= 0),
+    ects_points INT NOT NULL CHECK (ects_points >= 0),
     -- Hours per form. All five are NULL when the catalog gives no hours for the course;
     -- 0 next to a filled form means the course has no classes of that form.
     hours_lecture INT,
@@ -114,12 +114,12 @@ CREATE TABLE IF NOT EXISTS office_hours (
     CONSTRAINT uk_office_hours UNIQUE (staff_id, day_of_week, start_time)
 );
 
--- Course card text: one row per section of one course's card PDF.
--- Belongs to a course row (a PE course card listed on twelve majors is stored
+-- ECTS card text: one row per section of one course's card PDF.
+-- Belongs to a course row (a PE ECTS card listed on twelve majors is stored
 -- twelve times), and goes when the course leaves the catalog: ingestion
 -- updates courses in place, so the cascade fires only for a removed course.
-CREATE TABLE IF NOT EXISTS course_card_sections (
-    id SERIAL CONSTRAINT pk_course_card_sections PRIMARY KEY,
+CREATE TABLE IF NOT EXISTS ects_card_sections (
+    id SERIAL CONSTRAINT pk_ects_card_sections PRIMARY KEY,
     course_code VARCHAR(50) NOT NULL,
     major_id INT NOT NULL,
     semester INT NOT NULL,
@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS course_card_sections (
     embedding vector,
     embedding_model TEXT,
     last_updated TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_course_card_section_course FOREIGN KEY (course_code, major_id, semester)
+    CONSTRAINT fk_ects_card_section_course FOREIGN KEY (course_code, major_id, semester)
         REFERENCES courses (course_code, major_id, semester) ON DELETE CASCADE,
-    CONSTRAINT uk_course_card_sections UNIQUE (course_code, major_id, semester, section, chunk_index)
+    CONSTRAINT uk_ects_card_sections UNIQUE (course_code, major_id, semester, section, chunk_index)
 );

@@ -1,9 +1,9 @@
-"""Scraper for course cards: the PDF each course row links to (``courses.source_url``).
+"""Scraper for ECTS cards: the PDF each course row links to (``courses.source_url``).
 
-A course card ("karta opisu przedmiotu") is generated from one template, so the parser relies on its layout:
+An ECTS card ("karta opisu przedmiotu") is generated from one template, so the parser relies on its layout:
 
 - a section heading is set in the ArialNarrow font, body text in ArialMT. Headings are recognised by that font, never
-  by their words: one course card pastes the words "Cel przedmiotu" into its body text;
+  by their words: one ECTS card pastes the words "Cel przedmiotu" into its body text;
 - grey body text is template wording, the same in every file (e.g. "Efekty uczenia się przedstawione wyżej
   weryfikowane są w następujący sposób:"), and is left out;
 - the page number sits alone in the bottom margin, which is cut off by position. A rule like "drop a line holding only
@@ -17,9 +17,9 @@ A course card ("karta opisu przedmiotu") is generated from one template, so the 
 - "Bilans nakładu pracy przeciętnego studenta" is the last section: a table of numbers that text extraction scrambles,
   so reading stops there. ECTS and hours come from the catalog (``get_course``) instead.
 
-PDFs are cached under ``data/course_cards/``, mirroring the link's path after ``/cards/`` (which starts with the academic
+PDFs are cached under ``data/ects_cards/``, mirroring the link's path after ``/cards/`` (which starts with the academic
 year). A cached file is used without asking the server: each academic year has new links, so a new year downloads
-itself. The first run downloads every course card, with pauses (the server answers 503 every few files), which takes over
+itself. The first run downloads every ECTS card, with pauses (the server answers 503 every few files), which takes over
 an hour; later runs only parse.
 """
 
@@ -36,15 +36,15 @@ import pdfplumber
 import requests
 from psycopg import Cursor as DBCursor
 
-from database.queries.course_card_sections import (
+from database.queries.ects_card_sections import (
     delete_sections_not_seen_in_run,
-    upsert_course_card_section,
+    upsert_ects_card_section,
 )
 from database.queries.courses import get_courses_with_card_links, set_course_language
 
-COURSE_CARD_CACHE_DIR = Path("data/course_cards")
-# Every course card link starts with this; the rest of the path becomes the cache path.
-COURSE_CARD_URL_PREFIX = "https://put.poznan.pl/cards/"
+ECTS_CARD_CACHE_DIR = Path("data/ects_cards")
+# Every ECTS card link starts with this; the rest of the path becomes the cache path.
+ECTS_CARD_URL_PREFIX = "https://put.poznan.pl/cards/"
 # Characters Windows does not allow in a file name; replaced by "_" in cache paths.
 WINDOWS_UNSAFE_CHARACTERS = re.compile(r'[<>:"\\|?*]')
 
@@ -89,7 +89,7 @@ LANGUAGE_LABEL = "Język oferowanego przedmiotu"
 EMPTY_SECTION_TEXTS = {"", "brak", "brak.", "-", "–", "—"}
 
 
-class CourseCardUnavailableError(Exception):
+class EctsCardUnavailableError(Exception):
     """A course's card cannot be stored in this run; the message says why. Its stored sections are kept."""
 
 
@@ -116,8 +116,8 @@ class TextLine:
 
 
 @dataclass
-class ParsedCourseCard:
-    """What ``parse_course_card`` read from one PDF.
+class ParsedEctsCard:
+    """What ``parse_ects_card`` read from one PDF.
 
     Attributes:
         sections: Section name → text, in the order of the PDF; only sections worth storing.
@@ -152,29 +152,29 @@ def is_grey(color: tuple | list | None) -> bool:
     return max(color) - min(color) < 0.05 and 0.2 < color[0] < 0.8
 
 
-def cached_pdf_path(url: str, cache_dir: Path = COURSE_CARD_CACHE_DIR) -> Path | None:
-    """Return where the cache keeps a course card PDF.
+def cached_pdf_path(url: str, cache_dir: Path = ECTS_CARD_CACHE_DIR) -> Path | None:
+    """Return where the cache keeps an ECTS card PDF.
 
     Args:
-        url: Course card link, e.g. "https://put.poznan.pl/cards/2026_2027/Informatyka/.../Algebra liniowa (ALIN).pdf".
+        url: ECTS card link, e.g. "https://put.poznan.pl/cards/2026_2027/Informatyka/.../Algebra liniowa (ALIN).pdf".
         cache_dir: Root folder of the cache.
 
     Returns:
         Path | None: The link's path after ``/cards/`` under ``cache_dir``, e.g.
-        ``data/course_cards/2026_2027/Informatyka/.../Algebra liniowa (ALIN).pdf``, with characters Windows forbids replaced
+        ``data/ects_cards/2026_2027/Informatyka/.../Algebra liniowa (ALIN).pdf``, with characters Windows forbids replaced
         by "_". None for a link outside ``/cards/`` or with an empty, "." or ".." path part (it could point outside
         the cache).
     """
-    if not url.startswith(COURSE_CARD_URL_PREFIX):
+    if not url.startswith(ECTS_CARD_URL_PREFIX):
         return None
-    parts = url[len(COURSE_CARD_URL_PREFIX) :].split("/")
+    parts = url[len(ECTS_CARD_URL_PREFIX) :].split("/")
     if any(part in ("", ".", "..") for part in parts):
         return None
     return cache_dir.joinpath(*(WINDOWS_UNSAFE_CHARACTERS.sub("_", part) for part in parts))
 
 
-def download_course_card(session: requests.Session, url: str, path: Path) -> None:
-    """Download one course card PDF into the cache.
+def download_ects_card(session: requests.Session, url: str, path: Path) -> None:
+    """Download one ECTS card PDF into the cache.
 
     Retries a timeout, a dropped connection or a status in ``RETRY_STATUS_CODES`` (the server answers 503 every few
     files), waiting 5, 10, 20, 40 s. The file is written under a temporary name and renamed at the end, so an
@@ -182,11 +182,11 @@ def download_course_card(session: requests.Session, url: str, path: Path) -> Non
 
     Args:
         session: HTTP session shared by all downloads of the run.
-        url: Course card link.
+        url: ECTS card link.
         path: Where to save it (from ``cached_pdf_path``).
 
     Raises:
-        CourseCardUnavailableError: Still failing after ``DOWNLOAD_ATTEMPTS`` attempts, another error status (e.g. 404),
+        EctsCardUnavailableError: Still failing after ``DOWNLOAD_ATTEMPTS`` attempts, another error status (e.g. 404),
             or a response that is not a PDF.
     """
     wait = FIRST_RETRY_WAIT_SECONDS
@@ -200,14 +200,14 @@ def download_course_card(session: requests.Session, url: str, path: Path) -> Non
                 break
             problem = f"HTTP {response.status_code}"
         if attempt == DOWNLOAD_ATTEMPTS:
-            raise CourseCardUnavailableError(f"download failed {DOWNLOAD_ATTEMPTS} times, last: {problem}")
+            raise EctsCardUnavailableError(f"download failed {DOWNLOAD_ATTEMPTS} times, last: {problem}")
         time.sleep(wait)
         wait *= 2
 
     if response.status_code != 200:
-        raise CourseCardUnavailableError(f"download failed: HTTP {response.status_code}")
+        raise EctsCardUnavailableError(f"download failed: HTTP {response.status_code}")
     if not response.content.startswith(b"%PDF"):
-        raise CourseCardUnavailableError("the server sent something other than a PDF")
+        raise EctsCardUnavailableError("the server sent something other than a PDF")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".part")
@@ -312,18 +312,18 @@ def course_language(lines: list[TextLine]) -> str | None:
     return None
 
 
-def parse_course_card(pdf_path: Path) -> ParsedCourseCard:
-    """Cut a course card PDF into the sections worth storing, and read its teaching language.
+def parse_ects_card(pdf_path: Path) -> ParsedEctsCard:
+    """Cut an ECTS card PDF into the sections worth storing, and read its teaching language.
 
     Args:
         pdf_path: The PDF file.
 
     Returns:
-        ParsedCourseCard: The sections and what was left out; see its attributes. ``sections`` is empty when no known
-            heading was found (not a course card, or a changed template).
+        ParsedEctsCard: The sections and what was left out; see its attributes. ``sections`` is empty when no known
+            heading was found (not an ECTS card, or a changed template).
     """
     lines = read_lines(pdf_path)
-    parsed = ParsedCourseCard(language=course_language(lines))
+    parsed = ParsedEctsCard(language=course_language(lines))
 
     # Group lines under the heading above them; text before the first heading is the page header.
     blocks: list[tuple[TextLine, list[TextLine]]] = []
@@ -369,62 +369,62 @@ def parse_course_card(pdf_path: Path) -> ParsedCourseCard:
     return parsed
 
 
-def load_course_card(session: requests.Session, url: str, cache_dir: Path) -> tuple[ParsedCourseCard, bool]:
-    """Get one course card from the cache, or download it into the cache, and parse it.
+def load_ects_card(session: requests.Session, url: str, cache_dir: Path) -> tuple[ParsedEctsCard, bool]:
+    """Get one ECTS card from the cache, or download it into the cache, and parse it.
 
     Args:
         session: HTTP session shared by all downloads of the run.
-        url: Course card link.
+        url: ECTS card link.
         cache_dir: Root folder of the cache.
 
     Returns:
-        tuple[ParsedCourseCard, bool]: The parsed course card (with at least one section) and whether it was downloaded
+        tuple[ParsedEctsCard, bool]: The parsed ECTS card (with at least one section) and whether it was downloaded
         now (False: read from the cache).
 
     Raises:
-        CourseCardUnavailableError: The link is not a course card link, the download failed, the PDF cannot be read, has
-            no known section, or has a heading the parser does not know (stored sections are kept rather than losing the
+        EctsCardUnavailableError: The link is not an ECTS card link, the download failed, the PDF cannot be read, has no
+            known section, or has a heading the parser does not know (stored sections are kept rather than losing the
             one whose heading was renamed).
     """
     path = cached_pdf_path(url, cache_dir)
     if path is None:
-        raise CourseCardUnavailableError(f"not a {COURSE_CARD_URL_PREFIX} link")
+        raise EctsCardUnavailableError(f"not a {ECTS_CARD_URL_PREFIX} link")
     downloaded = not path.exists()
     if downloaded:
         time.sleep(DOWNLOAD_PAUSE_SECONDS)
-        download_course_card(session, url, path)
+        download_ects_card(session, url, path)
     try:
-        parsed = parse_course_card(path)
+        parsed = parse_ects_card(path)
     except Exception as error:  # pdfminer raises many different exceptions on a damaged file
-        raise CourseCardUnavailableError(f"unreadable PDF ({type(error).__name__}: {error})") from error
+        raise EctsCardUnavailableError(f"unreadable PDF ({type(error).__name__}: {error})") from error
     reject_unusable_card(parsed)
     return parsed, downloaded
 
 
-def reject_unusable_card(parsed: ParsedCourseCard) -> None:
+def reject_unusable_card(parsed: ParsedEctsCard) -> None:
     """Raise when a parse must not replace the card's stored sections.
 
     Args:
-        parsed: What ``parse_course_card`` read from one PDF.
+        parsed: What ``parse_ects_card`` read from one PDF.
 
     Raises:
-        CourseCardUnavailableError: The PDF has no known section, or has a heading the parser does not know.
+        EctsCardUnavailableError: The PDF has no known section, or has a heading the parser does not know.
     """
     if not parsed.sections:
-        raise CourseCardUnavailableError("no known section heading in the PDF")
+        raise EctsCardUnavailableError("no known section heading in the PDF")
     # A heading renamed in the template would otherwise drop its text, and the run would delete the stored section.
     if parsed.unknown_headings:
-        raise CourseCardUnavailableError(
+        raise EctsCardUnavailableError(
             "unknown section heading(s), template changed? " + ", ".join(repr(h) for h in parsed.unknown_headings)
         )
 
 
-def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DIR) -> None:
+def ingest_ects_cards(cursor: DBCursor, cache_dir: Path = ECTS_CARD_CACHE_DIR) -> None:
     """Store the sections and the teaching language from every stored course's card, and print what was stored.
 
-    Run after the courses: it reads their links from the database. For each course the course card sections are upserted
+    Run after the courses: it reads their links from the database. For each course the ECTS card sections are upserted
     and the course's sections its PDF no longer has are deleted, and the language read from the PDF is written to the
-    course row (the catalog step never writes it). A course card that cannot be downloaded or read keeps its stored
+    course row (the catalog step never writes it). An ECTS card that cannot be downloaded or read keeps its stored
     sections and language; a course whose card was never read has no language. Sections of courses that left the catalog
     are already gone with the course (``ON DELETE CASCADE``).
 
@@ -433,11 +433,11 @@ def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DI
         cache_dir: Root folder of the PDF cache.
     """
     courses = get_courses_with_card_links(cursor)
-    print(f"\nCourse cards: {len(courses)} courses link to one; downloading what is not cached yet...")
+    print(f"\nECTS cards: {len(courses)} courses link to one; downloading what is not cached yet...")
 
     session = requests.Session()
     # One course row per link today, but parse a link once even if several courses share it.
-    parsed_by_url: dict[str, ParsedCourseCard | None] = {}
+    parsed_by_url: dict[str, ParsedEctsCard | None] = {}
     files = Counter()
     sections_per_name = Counter()
     courses_per_language = Counter()
@@ -450,8 +450,8 @@ def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DI
         url = course["source_url"]
         if url not in parsed_by_url:
             try:
-                parsed, downloaded = load_course_card(session, url, cache_dir)
-            except CourseCardUnavailableError as error:
+                parsed, downloaded = load_ects_card(session, url, cache_dir)
+            except EctsCardUnavailableError as error:
                 parsed_by_url[url] = None
                 skipped.append(f"{error}: {url}")
                 print(f"  skipped, stored sections kept — {error}: {url}")
@@ -470,7 +470,7 @@ def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DI
             continue
         key = (course["course_code"], course["major_id"], course["semester"])
         for section, text in parsed.sections.items():
-            upsert_course_card_section(cursor, *key, source_url=url, section=section, chunk_index=0, content=text)
+            upsert_ects_card_section(cursor, *key, source_url=url, section=section, chunk_index=0, content=text)
             sections_per_name[section] += 1
         sections_removed += delete_sections_not_seen_in_run(cursor, *key)
         # A card whose language field was not found keeps the stored language, as an unreadable card keeps its sections.
@@ -483,7 +483,7 @@ def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DI
             print(f"  {number}/{len(courses)} courses done")
 
     print(
-        f"\nCourse cards done: {courses_stored} of {len(courses)} courses stored, "
+        f"\nECTS cards done: {courses_stored} of {len(courses)} courses stored, "
         f"{sum(sections_per_name.values())} sections."
     )
     print(f"  PDFs: {files['downloaded']} downloaded, {files['from cache']} from the cache, {len(skipped)} skipped.")

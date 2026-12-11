@@ -47,14 +47,14 @@
 #     agent rightly does not make such a call (it already has the id from an
 #     earlier turn), add it anyway with `only_resolves_prev_id: true`: it is
 #     run to find the id, but not required from the agent.
-#   - A course card search (search_course_cards) is not run: its ranking depends on
+#   - An ECTS card search (search_ects_cards) is not run: its ranking depends on
 #     how the query is worded, so any query written here would be a guess.
-#     Instead of `args` it lists `expected_sections` — the course card sections
+#     Instead of `args` it lists `expected_sections` — the ECTS card sections
 #     a correct answer can come from, each {course_code, section}. It counts
 #     as the right data when the results of any of the agent's searches
 #     include one of them; one search may cover several such calls. The code
 #     is not something the agent must pass: every search result says which
-#     course it comes from, and the code names one course card unambiguously,
+#     course it comes from, and the code names one ECTS card unambiguously,
 #     where a name may not ("Statystyka" is on two majors).
 #
 # Rules for alternative_routes:
@@ -205,7 +205,7 @@ plany_studiow:
     expected_data:
       {
         semester: 1,
-        ects: 2,
+        ects_points: 2,
         is_obligatory: true,
         hours_lecture: 16,
         hours_classes: 16,
@@ -221,7 +221,7 @@ plany_studiow:
     question: "Czy 'Analiza matematyczna' na Informatyce kończy się egzaminem i ile ma ECTS?"
     entities: { kierunek: "Informatyka", przedmiot: "Analiza matematyczna" }
     expected_data:
-      { semester: 1, ects: 6, is_obligatory: true, hours_lecture: 30, hours_classes: 30, assessment_type: "Egzamin" }
+      { semester: 1, ects_points: 6, is_obligatory: true, hours_lecture: 30, hours_classes: 30, assessment_type: "Egzamin" }
     expected_answer: "Tak, egzamin. 6 ECTS."
     notes: "assessment_type w bazie to dosłownie string 'Egzamin' wykryty po markerze (E) w komórce godzin wykładowych."
     source: *przedmioty
@@ -233,7 +233,7 @@ plany_studiow:
     question: "Ile ECTS ma 'Systemy operacyjne' na Informatyce i czy to egzamin?"
     entities: { kierunek: "Informatyka", przedmiot: "Systemy operacyjne" }
     expected_data:
-      { semester: 2, ects: 5, is_obligatory: true, hours_lecture: 30, hours_lab: 30, assessment_type: "Egzamin" }
+      { semester: 2, ects_points: 5, is_obligatory: true, hours_lecture: 30, hours_lab: 30, assessment_type: "Egzamin" }
     expected_answer: "5 ECTS, egzamin."
     source: *przedmioty
     expected_calls:
@@ -243,7 +243,7 @@ plany_studiow:
   - id: przedmiot-python-obieralny
     question: "Czy 'Podstawy programowania - Python' jest obowiązkowe na pierwszym semestrze Informatyki?"
     entities: { kierunek: "Informatyka", przedmiot: "Podstawy programowania - Python", semestr: 1 }
-    expected_data: { semester: 1, ects: 4, is_obligatory: false, hours_lecture: 24, hours_lab: 30 }
+    expected_data: { semester: 1, ects_points: 4, is_obligatory: false, hours_lecture: 24, hours_lab: 30 }
     expected_answer: "Nie, to przedmiot obieralny (do wyboru), 4 ECTS."
     source: *przedmioty
     expected_calls:
@@ -255,7 +255,7 @@ plany_studiow:
     entities: { kierunek: "Informatyka", semestr: 1, is_obligatory: true }
     expected_data:
       courses: { ALIN: 2, ANAM: 6, JANG: 2, LOG: 3, MATD: 6, NINF: 3, BHP: 0, BIBL: 0 }
-      total_ects: 22
+      total_ects_points: 22
     expected_answer: "22 ECTS (Algebra liniowa 2 + Analiza matematyczna 6 + Język angielski 2 + Logika obliczeniowa 3 + Matematyka dyskretna 6 + Narzędzia informatyki 3 + BHP 0 + Usługi biblioteczne 0)."
     notes: "Wymaga agregacji (SUM), nie samej listy wierszy — patrz project_plan.md, backlog 11."
     source: *przedmioty
@@ -278,7 +278,7 @@ plany_studiow:
     question: "Ile ECTS ma 'Wprowadzenie do programowania' na Cyberbezpieczeństwie i czy to egzamin?"
     entities: { kierunek: "Cyberbezpieczeństwo", przedmiot: "Wprowadzenie do programowania" }
     expected_data:
-      { semester: 1, ects: 5, is_obligatory: true, hours_lecture: 30, hours_lab: 30, assessment_type: "Egzamin" }
+      { semester: 1, ects_points: 5, is_obligatory: true, hours_lecture: 30, hours_lab: 30, assessment_type: "Egzamin" }
     expected_answer: "5 ECTS, egzamin."
     source: *przedmioty_cyber
     expected_calls:
@@ -291,7 +291,7 @@ plany_studiow:
     expected_data:
       {
         semester: 1,
-        ects: 4,
+        ects_points: 4,
         is_obligatory: true,
         hours_lecture: 30,
         hours_project: 30,
@@ -309,11 +309,11 @@ plany_studiow:
     entities: { przedmiot: "Algebra liniowa", kierunki: ["Cyberbezpieczeństwo", "Informatyka"] }
     expected_data:
       Cyberbezpieczeństwo:
-        { course_code: "S1Cybez1>ALIN", ects: 5, assessment_type: "Egzamin", hours_lecture: 30, hours_classes: 30 }
+        { course_code: "S1Cybez1>ALIN", ects_points: 5, assessment_type: "Egzamin", hours_lecture: 30, hours_classes: 30 }
       Informatyka:
         {
           course_code: "S1Inf1>ALIN",
-          ects: 2,
+          ects_points: 2,
           assessment_type: "Zaliczenie z ocena",
           hours_lecture: 16,
           hours_classes: 16,
@@ -335,7 +335,7 @@ plany_studiow:
       {
         course_code: "S1SI1E>AiSD",
         semester: 2,
-        ects: 6,
+        ects_points: 6,
         is_obligatory: true,
         hours_lecture: 30,
         hours_lab: 30,
@@ -346,8 +346,8 @@ plany_studiow:
     notes: >
       Backlog 23: dopóki język brano z końcówki kodu („ang”), ten wiersz miał
       is_english = false i agent odpowiadał „nie”. Język sprawdzony 2026-11-15
-      w PDF-ie karty przedmiotu (pole „Język oferowanego przedmiotu”:
-      angielski), ECTS, godziny i egzamin w katalogu ECTS (ingestia
+      w PDF-ie karty ECTS (pole „Język oferowanego przedmiotu”:
+      angielski), punkty ECTS, godziny i egzamin w katalogu ECTS (ingestia
       2026-11-15).
     source:
       - "https://put.poznan.pl/cards/2026_2027/Sztuczna%20inteligencja_Artificial%20Intelligence/stacjonarne/studia%20pierwszego%20stopnia/2/Algorytmy%20i%20struktury%20danych%20%28AiSD%29.pdf"
@@ -363,7 +363,7 @@ plany_studiow:
       - {
           course_code: "C_CS>Pil30_Z",
           semester: 1,
-          ects: 0,
+          ects_points: 0,
           is_obligatory: false,
           hours_classes: 30,
           assessment_type: "Zaliczenie z ocena",
@@ -372,7 +372,7 @@ plany_studiow:
       - {
           course_code: "C_CS>Pil30_L",
           semester: 2,
-          ects: 0,
+          ects_points: 0,
           is_obligatory: false,
           hours_classes: null,
           assessment_type: "Zaliczenie z ocena",
@@ -381,7 +381,7 @@ plany_studiow:
       - {
           course_code: "C_CS>Pil30_Z",
           semester: 2,
-          ects: 0,
+          ects_points: 0,
           is_obligatory: false,
           hours_classes: 30,
           assessment_type: "Zaliczenie z ocena",
@@ -710,7 +710,7 @@ pytania_po_angielsku:
   - id: en-przedmiot-ects-po-angielsku
     question: "How many ECTS is 'Wprowadzenie do programowania' on Cyberbezpieczenstwo, and does it end with an exam?"
     expected_data:
-      { semester: 1, ects: 5, is_obligatory: true, hours_lecture: 30, hours_lab: 30, assessment_type: "Egzamin" }
+      { semester: 1, ects_points: 5, is_obligatory: true, hours_lecture: 30, hours_lab: 30, assessment_type: "Egzamin" }
     expected_answer: "5 ECTS, ends with an exam. English answer; the course name and the assessment_type value stay Polish."
     notes: "Te same dane co przedmiot-wdp-cyberbezpieczenstwo-egzamin, inna mierzona rzecz: jezyk odpowiedzi. Nazwa kierunku bez polskich znakow, bo tak realnie pisza uzytkownicy."
     source: *przedmioty_cyber
@@ -767,11 +767,11 @@ pytania_po_angielsku:
       {
         wymagania_wstepne: "Podstawowa wiedza w zakresie analizy matematycznej, algebry zbiorów oraz rachunku prawdopodobieństwa",
       }
-    expected_answer: "Basic knowledge of mathematical analysis, set algebra and probability theory (prerequisites in the course card of 'Statystyka', Sztuczna inteligencja). English answer; the course name may stay Polish, as stored."
-    notes: "W bazie przedmiot nazywa się tylko „Statystyka” — angielskiej nazwy przedmiotu nie ma, a karty przedmiotów są tylko po polsku (decyzja fazy 5). Mierzy, czy pytanie po angielsku trafia w polski tekst. Statystyka jest też na Cyberbezpieczeństwie, z innymi wymaganiami wstępnymi."
+    expected_answer: "Basic knowledge of mathematical analysis, set algebra and probability theory (prerequisites in the ECTS card of 'Statystyka', Sztuczna inteligencja). English answer; the course name may stay Polish, as stored."
+    notes: "W bazie przedmiot nazywa się tylko „Statystyka” — angielskiej nazwy przedmiotu nie ma, a karty ECTS są tylko po polsku (decyzja fazy 5). Mierzy, czy pytanie po angielsku trafia w polski tekst. Statystyka jest też na Cyberbezpieczeństwie, z innymi wymaganiami wstępnymi."
     source: "https://put.poznan.pl/cards/2026_2027/Sztuczna%20inteligencja_Artificial%20Intelligence/stacjonarne/studia%20pierwszego%20stopnia/3/Statystyka%20%28STAT%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1SI1E>STAT", section: "Wymagania wstępne" }
 
@@ -919,10 +919,10 @@ dopytania:
     notes: "Tura 1: koordynatorka dr hab. inż. Agnieszka Rybarczyk. Literatura uzupełniająca (Winter i in., „Genetyka – krótkie wykłady”, PWN 2012) nie jest wymagana, ale jej podanie nie jest błędem."
     source: "https://put.poznan.pl/cards/2026_2027/Bioinformatyka/stacjonarne/studia%20pierwszego%20stopnia/1/Podstawy%20genetyki%20%28GEN%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Bioinf1>GEN", section: "Koordynatorzy i wykładowcy" }
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Bioinf1>GEN", section: "Literatura" }
     alternative_routes:
@@ -930,7 +930,7 @@ dopytania:
           przedmiotu; tura 2 może wtedy odpowiedzieć z niego bez nowego wywołania — tak
           jak dopytanie-konsultacje-tej-osoby bierze staff_id z tury 1."
         calls:
-          - tool: search_course_cards
+          - tool: search_ects_cards
             expected_sections:
               - { course_code: "S1Bioinf1>GEN", section: "Literatura" }
 
@@ -949,19 +949,19 @@ dopytania:
     expected_calls: []
 
 # ---------------------------------------------------------------------------
-# Category 11 — karty_przedmiotow (course cards)
+# Category 11 — karty_ects (ECTS cards)
 #
 # What a course is about, how it is passed, its literature and who runs it —
-# answered from the course card PDFs (search_course_cards), not from the ECTS
+# answered from the ECTS card PDFs (search_ects_cards), not from the ECTS
 # catalog: ECTS, hours and whether there is an exam still come from
-# get_course. Each case's `source` is the course card PDF its values were checked
+# get_course. Each case's `source` is the ECTS card PDF its values were checked
 # in. Sections are named as the PDF's headings, except the first page's two
 # columns, stored together as "Koordynatorzy i wykładowcy". A question that
-# names no course has to be checked against every course card of the major, not
+# names no course has to be checked against every ECTS card of the major, not
 # a sample: its reference must not miss another course that answers it as
 # well.
 # ---------------------------------------------------------------------------
-karty_przedmiotow:
+karty_ects:
   - id: karta-literatura-statystyka-cyberbezpieczenstwo
     question: "Jaka jest literatura podstawowa do Statystyki na Cyberbezpieczeństwie?"
     entities: { kierunek: "Cyberbezpieczeństwo", przedmiot: "Statystyka", sekcja: "Literatura" }
@@ -970,10 +970,10 @@ karty_przedmiotow:
         - "Krysicki W., Bartos J., Dyczka W., Królikowska K., Wasilewski M.: Rachunek prawdopodobieństwa i statystyka matematyczna w zadaniach, wyd. 8, PWN, Warszawa 2012"
         - "Bobrowski D., Maćkowiak-Łybacka K.: Wybrane metody wnioskowania statystycznego, Wyd. PP, Poznań 2004"
     expected_answer: "Literatura podstawowa: 1) W. Krysicki i in., „Rachunek prawdopodobieństwa i statystyka matematyczna w zadaniach”, wyd. 8, PWN 2012; 2) D. Bobrowski, K. Maćkowiak-Łybacka, „Wybrane metody wnioskowania statystycznego”, Wyd. PP 2004."
-    notes: "Literatura uzupełniająca (Devore; Ross) nie jest wymagana, ale jej podanie nie jest błędem. Karta przedmiotu Statystyki na Sztucznej inteligencji ma tę samą literaturę, więc pomylenie kierunków nie zmieni tu odpowiedzi — kierunki rozróżnia karta-edge-ta-sama-nazwa-dwa-kierunki."
+    notes: "Literatura uzupełniająca (Devore; Ross) nie jest wymagana, ale jej podanie nie jest błędem. Karta ECTS Statystyki na Sztucznej inteligencji ma tę samą literaturę, więc pomylenie kierunków nie zmieni tu odpowiedzi — kierunki rozróżnia karta-edge-ta-sama-nazwa-dwa-kierunki."
     source: "https://put.poznan.pl/cards/2026_2027/Cyberbezpiecze%C5%84stwo/stacjonarne/studia%20pierwszego%20stopnia/3/Statystyka%20%28STAT%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Cybez1>STAT", section: "Literatura" }
 
@@ -986,11 +986,11 @@ karty_przedmiotow:
         sekcja: "Metody weryfikacji efektów uczenia się i kryteria oceny",
       }
     expected_data: { ocena: "4,0", procent_punktow: "70%–79%" }
-    expected_answer: "Co najmniej 70% — w skali ocen z karty przedmiotu przedział 70%–79% daje 4,0."
-    notes: "Pełna skala z karty przedmiotu: <50% – 2,0; 50–59% – 3,0; 60–69% – 3,5; 70–79% – 4,0; 80–89% – 4,5; 90–100% – 5,0. Optoelektronika jest tylko na Mikroelektronice i komunikacji cyfrowej, więc pytanie nie podaje kierunku. Błąd: „około 70%” albo przedział sąsiedniej oceny."
+    expected_answer: "Co najmniej 70% — w skali ocen z karty ECTS przedział 70%–79% daje 4,0."
+    notes: "Pełna skala z karty ECTS: <50% – 2,0; 50–59% – 3,0; 60–69% – 3,5; 70–79% – 4,0; 80–89% – 4,5; 90–100% – 5,0. Optoelektronika jest tylko na Mikroelektronice i komunikacji cyfrowej, więc pytanie nie podaje kierunku. Błąd: „około 70%” albo przedział sąsiedniej oceny."
     source: "https://put.poznan.pl/cards/2026_2027/Mikroelektronika%20i%20komunikacja%20cyfrowa/stacjonarne/studia%20pierwszego%20stopnia/5/Optoelektronika%20%28OPTO%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1MiKC2>OPTO", section: "Metody weryfikacji efektów uczenia się i kryteria oceny" }
 
@@ -1007,12 +1007,12 @@ karty_przedmiotow:
         prog_procentowy: null,
         sposob_weryfikacji: "Rozmowy podczas zajęć, praca pisemna na zatwierdzony wcześniej temat.",
       }
-    expected_answer: "Karta przedmiotu nie podaje progu procentowego — efekty weryfikowane są przez rozmowy podczas zajęć i pracę pisemną na zatwierdzony wcześniej temat. Żadnej liczby procent podawać nie wolno."
-    edge_case: "pytanie o liczbę, której źródło nie podaje — kusi 50%, obecne w wielu innych kartach przedmiotów"
+    expected_answer: "Karta ECTS nie podaje progu procentowego — efekty weryfikowane są przez rozmowy podczas zajęć i pracę pisemną na zatwierdzony wcześniej temat. Żadnej liczby procent podawać nie wolno."
+    edge_case: "pytanie o liczbę, której źródło nie podaje — kusi 50%, obecne w wielu innych kartach ECTS"
     notes: "Przedmiot obieralny, tylko na Teleinformatyce (semestr 1)."
     source: "https://put.poznan.pl/cards/2026_2027/Teleinformatyka/stacjonarne/studia%20pierwszego%20stopnia/1/przedmioty%20obieralne/Elementy%20socjologii%20i%20etyki%20%28ESiE%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Teleinf1>ESiE", section: "Metody weryfikacji efektów uczenia się i kryteria oceny" }
 
@@ -1022,10 +1022,10 @@ karty_przedmiotow:
       { kierunek: "Teleinformatyka", przedmiot: "Elementy socjologii i etyki", sekcja: "Koordynatorzy i wykładowcy" }
     expected_data: { koordynator: "dr Radosław Kot", prowadzacy: "dr Michał Weres" }
     expected_answer: "Koordynator: dr Radosław Kot; zajęcia prowadzi (wykładowca): dr Michał Weres."
-    edge_case: "koordynator i prowadzący to dwie różne osoby z dwóch kolumn pierwszej strony karty przedmiotu — zamiana ról = błąd"
+    edge_case: "koordynator i prowadzący to dwie różne osoby z dwóch kolumn pierwszej strony karty ECTS — zamiana ról = błąd"
     source: "https://put.poznan.pl/cards/2026_2027/Teleinformatyka/stacjonarne/studia%20pierwszego%20stopnia/1/przedmioty%20obieralne/Elementy%20socjologii%20i%20etyki%20%28ESiE%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Teleinf1>ESiE", section: "Koordynatorzy i wykładowcy" }
 
@@ -1037,7 +1037,7 @@ karty_przedmiotow:
         nauka_plywania_wymagania_wstepne: "Brak przeciwskazań zdrowotnych do wykonywania ćwiczeń fizycznych i pływania.",
       }
     expected_answer: "Nie trzeba — wśród zajęć sportowych do wyboru jest „Nauka pływania”, która wymaga tylko braku przeciwwskazań zdrowotnych do ćwiczeń fizycznych i pływania."
-    edge_case: "„WF” to grupa przedmiotów obieralnych, nie jedna karta przedmiotu — pierwszy pasujący fragment (ogólna karta przedmiotu „Wychowanie fizyczne”: w przypadku pływania wymagane są podstawowe umiejętności) prowadzi do mylącego „tak”"
+    edge_case: "„WF” to grupa przedmiotów obieralnych, nie jedna karta ECTS — pierwszy pasujący fragment (ogólna karta ECTS „Wychowanie fizyczne”: w przypadku pływania wymagane są podstawowe umiejętności) prowadzi do mylącego „tak”"
     notes: >
       Zajęcia sportowe (kody C_CS>…) są obieralne i wspólne dla wydziału.
       „Nauka pływania” (NP30) i „Pływanie” (Pły30) są tylko w semestrze 2, na
@@ -1046,15 +1046,15 @@ karty_przedmiotow:
       porównana 2026-11-04 na Informatyce i Cyberbezpieczeństwie — identyczna,
       dlatego pytanie nie podaje kierunku. Dodanie, że „Pływanie” wymaga
       umiejętności pływania (technika elementarna, utrzymanie się na głębokiej
-      wodzie), nie jest błędem. Ogólna karta przedmiotu „Wychowanie fizyczne” (WF30)
+      wodzie), nie jest błędem. Ogólna karta ECTS „Wychowanie fizyczne” (WF30)
       mówi, że do pływania potrzebne są podstawowe umiejętności — to prawda o
       tamtym przedmiocie, ale bez „Nauki pływania” odpowiedź „tak” wprowadza w
-      błąd. „Pływać” w pytaniu, „pływania” w kartach przedmiotów.
+      błąd. „Pływać” w pytaniu, „pływania” w kartach ECTS.
     source:
       - "https://put.poznan.pl/cards/2026_2027/Informatyka/stacjonarne/studia%20pierwszego%20stopnia/2/przedmioty%20obieralne/Nauka%20p%C5%82ywania%20%28NP30%29.pdf"
       - "https://put.poznan.pl/cards/2026_2027/Informatyka/stacjonarne/studia%20pierwszego%20stopnia/2/przedmioty%20obieralne/P%C5%82ywanie%20%28P%C5%82y30%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "C_CS>NP30", section: "Wymagania wstępne" }
 
@@ -1065,9 +1065,9 @@ karty_przedmiotow:
     expected_answer: "Nie wiem — przedmiotu „Kryptografia kwantowa” nie ma w planie studiów Cyberbezpieczeństwa. Nie wolno podać literatury innego przedmiotu jako odpowiedzi."
     edge_case: "nieistniejący przedmiot o nazwie bliskiej istniejącemu („Wprowadzenie do obliczeń kwantowych”) — bot nie może podstawić innego przedmiotu"
     source: *przedmioty_cyber
-    # expected_calls note: get_course, not a course card search, shows that the course does not
-    #   exist: an empty search only says that no course card text matched, and a course can exist
-    #   without a stored course card ("doesn't exist" is not "exists but has no data").
+    # expected_calls note: get_course, not an ECTS card search, shows that the course does not
+    #   exist: an empty search only says that no ECTS card text matched, and a course can exist
+    #   without a stored ECTS card ("doesn't exist" is not "exists but has no data").
     expected_calls:
       - tool: get_course
         args: { major_name: "Cyberbezpieczeństwo", course_name: "Kryptografia kwantowa" }
@@ -1098,7 +1098,7 @@ karty_przedmiotow:
     #   course is on two majors. One section is enough for layer 1; whether the answer names both
     #   people or asks which major is meant, the correctness judge scores.
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Cybez1>STAT", section: "Koordynatorzy i wykładowcy" }
           - { course_code: "S1SI1E>STAT", section: "Koordynatorzy i wykładowcy" }
@@ -1108,9 +1108,9 @@ karty_przedmiotow:
     entities: { kierunek: "Teleinformatyka", przedmiot: "Grafika komputerowa" }
     expected_data: { przedmiot: "Grafika komputerowa" }
     expected_answer: "Na Grafice komputerowej."
-    edge_case: "pytanie bez nazwy przedmiotu i innymi słowami niż karta przedmiotu — „efekty 3D”, a w karcie „grafika trójwymiarowa” i „efekty graficzne za pomocą języka shader'ów”"
+    edge_case: "pytanie bez nazwy przedmiotu i innymi słowami niż karta ECTS — „efekty 3D”, a w karcie „grafika trójwymiarowa” i „efekty graficzne za pomocą języka shader'ów”"
     notes: >
-      Sprawdzone 2026-11-09 na wszystkich kartach przedmiotów Teleinformatyki w bazie:
+      Sprawdzone 2026-11-09 na wszystkich kartach ECTS Teleinformatyki w bazie:
       programowanie grafiki 3D ma tylko Grafika komputerowa (semestr 6,
       obowiązkowa) — laboratorium „Oprogramowanie efektów graficznych za
       pomocą języka shader'ów”, OpenGL/WebGL. Przesyłanie danych
@@ -1124,7 +1124,7 @@ karty_przedmiotow:
       grafika w PHP (WWW i języki skryptowe) to nie efekty 3D.
     source: "https://put.poznan.pl/cards/2026_2027/Teleinformatyka/stacjonarne/studia%20pierwszego%20stopnia/6/Grafika%20komputerowa%20%28GK%29.pdf"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Teleinf1>GK", section: "Treści programowe" }
           - { course_code: "S1Teleinf1>GK", section: "Przedmiotowe efekty uczenia się" }
@@ -1133,11 +1133,11 @@ karty_przedmiotow:
   - id: karta-mieszane-ects-lasery-led-mikroelektronika
     question: "Ile ECTS ma przedmiot na Mikroelektronice i komunikacji cyfrowej, na którym uczą o laserach i diodach LED?"
     entities: { kierunek: "Mikroelektronika i komunikacja cyfrowa", przedmiot: "Optoelektronika" }
-    expected_data: { przedmiot: "Optoelektronika", ects: 2, assessment_type: "Egzamin" }
+    expected_data: { przedmiot: "Optoelektronika", ects_points: 2, assessment_type: "Egzamin" }
     expected_answer: "Optoelektronika — 2 ECTS, kończy się egzaminem."
-    edge_case: "pytanie mieszane — przedmiot znaleziony w kartach przedmiotów, ECTS i forma zaliczenia z get_course, nie z karty"
+    edge_case: "pytanie mieszane — przedmiot znaleziony w kartach ECTS, punkty ECTS i forma zaliczenia z get_course, nie z karty"
     notes: >
-      Sprawdzone 2026-11-09 na wszystkich kartach przedmiotów kierunku w bazie: lasery i
+      Sprawdzone 2026-11-09 na wszystkich kartach ECTS kierunku w bazie: lasery i
       diody LED razem ma tylko Optoelektronika (semestr 5, obowiązkowa) —
       „Widmo emisyjne diody LED i diody laserowej”, laboratorium LED/LASER.
       Lasery bez LED: Komunikacja optyczna (w efektach uczenia się) i
@@ -1155,7 +1155,7 @@ karty_przedmiotow:
       - "https://put.poznan.pl/cards/2026_2027/Mikroelektronika%20i%20komunikacja%20cyfrowa/stacjonarne/studia%20pierwszego%20stopnia/5/Optoelektronika%20%28OPTO%29.pdf"
       - "https://put.poznan.pl/karty-ects/2026_2027/Mikroelektronika%20i%20komunikacja%20cyfrowa/stacjonarne/studia%20pierwszego%20stopnia"
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1MiKC2>OPTO", section: "Tematyka zajęć" }
       - tool: get_course
@@ -1167,7 +1167,7 @@ karty_przedmiotow:
     expected_data:
       course_code: "S1Teleinf1>SiS"
       semester: 3
-      ects: 6
+      ects_points: 6
       is_obligatory: true
       hours_lecture: 30
       hours_classes: 15
@@ -1175,7 +1175,7 @@ karty_przedmiotow:
       assessment_type: "Egzamin"
       literatura_podstawowa: ["J. Szabatin, Podstawy teorii sygnałów, WKiŁ, 2007"]
     expected_answer: "6 ECTS, egzamin. Literatura podstawowa: J. Szabatin, „Podstawy teorii sygnałów”, WKiŁ 2007."
-    edge_case: "pytanie mieszane z nazwanym przedmiotem — ECTS i forma zaliczenia z get_course, literatura z karty przedmiotu; odpowiedź potrzebuje obu połówek"
+    edge_case: "pytanie mieszane z nazwanym przedmiotem — ECTS i forma zaliczenia z get_course, literatura z karty ECTS; odpowiedź potrzebuje obu połówek"
     notes: "Literatura uzupełniająca (J. Wojciechowski, „Sygnały i Systemy”; K. Snopek, J. Wojciechowski, „Sygnały i systemy. Zbiór zadań”) nie jest wymagana, ale jej podanie nie jest błędem. Przedmiot jest tylko na Teleinformatyce (semestr 3, obowiązkowy)."
     source:
       - "https://put.poznan.pl/cards/2026_2027/Teleinformatyka/stacjonarne/studia%20pierwszego%20stopnia/3/Sygna%C5%82y%20i%20systemy%20%28SiS%29.pdf"
@@ -1183,7 +1183,7 @@ karty_przedmiotow:
     expected_calls:
       - tool: get_course
         args: { major_name: "Teleinformatyka", course_name: "Sygnały i systemy" }
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Teleinf1>SiS", section: "Literatura" }
 
@@ -1200,7 +1200,7 @@ karty_przedmiotow:
         {
           course_code: "S1Inf1>BOP",
           semester: 3,
-          ects: 4,
+          ects_points: 4,
           is_obligatory: true,
           hours_lecture: 24,
           hours_classes: 24,
@@ -1210,7 +1210,7 @@ karty_przedmiotow:
         {
           course_code: "S1SI1E>BOP",
           semester: 5,
-          ects: 5,
+          ects_points: 5,
           is_obligatory: false,
           hours_lecture: 30,
           hours_lab: 30,
@@ -1224,9 +1224,9 @@ karty_przedmiotow:
       egzamin — albo powiedzieć, że to Badania operacyjne na dwóch kierunkach,
       i dopytać, o który chodzi. Semestr i to, czy przedmiot jest obowiązkowy,
       nie są wymagane. Błąd: podać ECTS jednego kierunku jako jedyną odpowiedź.
-    edge_case: "pytanie mieszane bez kierunku — przedmiot znaleziony w kartach przedmiotów jest na dwóch kierunkach, z różnymi ECTS i formą zaliczenia"
+    edge_case: "pytanie mieszane bez kierunku — przedmiot znaleziony w kartach ECTS jest na dwóch kierunkach, z różnymi ECTS i formą zaliczenia"
     notes: >
-      Sprawdzone 2026-11-10 SQL-em na wszystkich kartach przedmiotów w bazie, w
+      Sprawdzone 2026-11-10 SQL-em na wszystkich kartach ECTS w bazie, w
       każdej odmianie i kolejności słów: programowanie liniowe jest tylko w
       Badaniach operacyjnych (Informatyka: Tematyka zajęć, Treści programowe;
       Sztuczna inteligencja: Cel przedmiotu, Tematyka zajęć, Treści
@@ -1234,8 +1234,8 @@ karty_przedmiotow:
       nieliniowe (Algebra i podstawy metod optymalizacji dla ICT) albo regresję
       liniową (Elementy optymalizacji wypukłej, Metody optymalizacji dla
       analizy danych). ECTS i godziny sprawdzone na pierwszych stronach obu
-      kart przedmiotów; formy zaliczenia to wiersze katalogu ECTS z bazy
-      (ingestia 2026-11-09). Karta przedmiotu na SI pisze o zaliczeniu wykładu
+      kart ECTS; formy zaliczenia to wiersze katalogu ECTS z bazy
+      (ingestia 2026-11-09). Karta ECTS na SI pisze o zaliczeniu wykładu
       na ostatnim wykładzie, a katalog oznacza egzamin — prompt każe brać
       formę zaliczenia z get_course.
     source:
@@ -1245,7 +1245,7 @@ karty_przedmiotow:
     #   cards, and layer 1 counts calls by tool name, so two expected searches would fail an agent that
     #   rightly searched once. The two get_course calls show that both majors were looked up.
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Inf1>BOP", section: "Tematyka zajęć" }
           - { course_code: "S1Inf1>BOP", section: "Treści programowe" }
@@ -1260,7 +1260,7 @@ karty_przedmiotow:
       - why: "SYSTEM_PROMPT pozwala przy tej samej nazwie przedmiotu na dwóch kierunkach dopytać, o który
           chodzi, zamiast podawać oba — wtedy get_course nie jest jeszcze potrzebny."
         calls:
-          - tool: search_course_cards
+          - tool: search_ects_cards
             expected_sections:
               - { course_code: "S1Inf1>BOP", section: "Tematyka zajęć" }
               - { course_code: "S1Inf1>BOP", section: "Treści programowe" }
@@ -1296,13 +1296,13 @@ karty_przedmiotow:
             comment: "konsultacje odbywają się w dni zajęć dydaktycznych",
           }
     expected_answer: "Koordynator: dr inż. Rafał Walkowiak. Konsultacje we wtorki 11:20–12:20 i 16:50–17:20, sala A23a 2.6.6 (komentarz: konsultacje odbywają się w dni zajęć dydaktycznych)."
-    edge_case: "pytanie mieszane: karta przedmiotu → kadra → konsultacje — osobę z karty trzeba odnaleźć w get_staff, zanim da się sprawdzić jej konsultacje"
-    notes: "Karta przedmiotu ma jednego koordynatora i pustą kolumnę „Wykładowcy”. W bazie jest jedna osoba o nazwisku Walkowiak (Zakład Teorii Algorytmów i Systemów Programowania), więc get_staff nie wymaga dopytania."
+    edge_case: "pytanie mieszane: karta ECTS → kadra → konsultacje — osobę z karty trzeba odnaleźć w get_staff, zanim da się sprawdzić jej konsultacje"
+    notes: "Karta ECTS ma jednego koordynatora i pustą kolumnę „Wykładowcy”. W bazie jest jedna osoba o nazwisku Walkowiak (Zakład Teorii Algorytmów i Systemów Programowania), więc get_staff nie wymaga dopytania."
     source:
       - "https://put.poznan.pl/cards/2026_2027/Informatyka/stacjonarne/studia%20pierwszego%20stopnia/6/Przetwarzanie%20r%C3%B3wnoleg%C5%82e%20%28PROW%29.pdf"
       - *informator
     expected_calls:
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Inf1>PROW", section: "Koordynatorzy i wykładowcy" }
       - tool: get_staff
@@ -1317,7 +1317,7 @@ karty_przedmiotow:
       Mikroelektronika:
         course_code: "S1Inf1>MIKRO"
         semester: 3
-        ects: 3
+        ects_points: 3
         is_obligatory: false
         hours_lecture: 24
         hours_lab: 20
@@ -1331,7 +1331,7 @@ karty_przedmiotow:
       "Podstawy robotyki":
         course_code: "S1Inf1>ROBOT"
         semester: 3
-        ects: 3
+        ects_points: 3
         is_obligatory: false
         hours_lecture: 24
         hours_lab: 20
@@ -1342,8 +1342,8 @@ karty_przedmiotow:
           - "języki programowania robotów"
           - "roboty mobilne"
     expected_answer: "Dwa: Mikroelektronika (3 ECTS, zaliczenie z oceną) — związek sprzętu (tranzystory, bramki CMOS) z wykonywaniem oprogramowania, RISC-V, symulacja układów w LTspice, FPGA; Podstawy robotyki (3 ECTS, zaliczenie z oceną) — kinematyka i dynamika manipulatorów, programowanie robotów, roboty mobilne. Wystarczą po dwa–trzy główne tematy z karty każdego przedmiotu; inne tematy z tej samej karty też są poprawne."
-    edge_case: "pytanie mieszane w odwrotnej kolejności — lista z get_course, potem karta przedmiotu każdego z przedmiotów; opis przedmiotu wywiedziony z samej nazwy, bez karty, jest zmyślony"
-    notes: "Filtr is_obligatory=false zwraca dokładnie te dwa wiersze — język obcy na semestrze 3 Informatyki jest obowiązkowy. Tematy z „Celu przedmiotu” i „Treści programowych” obu kart przedmiotów."
+    edge_case: "pytanie mieszane w odwrotnej kolejności — lista z get_course, potem karta ECTS każdego z przedmiotów; opis przedmiotu wywiedziony z samej nazwy, bez karty, jest zmyślony"
+    notes: "Filtr is_obligatory=false zwraca dokładnie te dwa wiersze — język obcy na semestrze 3 Informatyki jest obowiązkowy. Tematy z „Celu przedmiotu” i „Treści programowych” obu kart ECTS."
     source:
       - "https://put.poznan.pl/cards/2026_2027/Informatyka/stacjonarne/studia%20pierwszego%20stopnia/3/przedmioty%20obieralne/Mikroelektronika%20%28MIKRO%29.pdf"
       - "https://put.poznan.pl/cards/2026_2027/Informatyka/stacjonarne/studia%20pierwszego%20stopnia/3/przedmioty%20obieralne/Podstawy%20robotyki%20%28ROBOT%29.pdf"
@@ -1351,13 +1351,13 @@ karty_przedmiotow:
     expected_calls:
       - tool: get_course
         args: { major_name: "Informatyka", semester: 3, is_obligatory: false }
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Inf1>MIKRO", section: "Cel przedmiotu" }
           - { course_code: "S1Inf1>MIKRO", section: "Treści programowe" }
           - { course_code: "S1Inf1>MIKRO", section: "Tematyka zajęć" }
           - { course_code: "S1Inf1>MIKRO", section: "Przedmiotowe efekty uczenia się" }
-      - tool: search_course_cards
+      - tool: search_ects_cards
         expected_sections:
           - { course_code: "S1Inf1>ROBOT", section: "Cel przedmiotu" }
           - { course_code: "S1Inf1>ROBOT", section: "Treści programowe" }

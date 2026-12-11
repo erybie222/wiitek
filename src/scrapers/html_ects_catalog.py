@@ -1,4 +1,4 @@
-"""Scraper for the ECTS course catalog on put.poznan.pl.
+"""Scraper for the ECTS catalog on put.poznan.pl.
 
 Each major has one catalog page per academic year listing every course by
 semester. The page structure the scraper relies on:
@@ -7,12 +7,12 @@ semester. The page structure the scraper relies on:
 - ``<h3>`` — a course group under it, e.g. "Przedmioty obligatoryjne";
 - the ``<table>`` right after each ``<h3>`` — one course per row, with the
   columns name+code, ECTS, hours (lecture, classes, lab, project, other) and
-  links to the course card.
+  links to the ECTS card.
 
-A change to this layout raises ``CatalogLayoutError`` and the major's stored courses are kept, rather than storing
+A change to this layout raises ``EctsCatalogLayoutError`` and the major's stored courses are kept, rather than storing
 wrong numbers or letting the sync delete courses the parser could no longer read: every course table must have exactly
 the columns ``EXPECTED_TABLE_HEADERS`` (hours and links are read by position), every row other than an elective group
-row must be a course row with its name and code marked, and ECTS must be a whole number. A ``<h3>`` with no table after
+row must be a course row with its name and code marked, and ECTS points must be a whole number. A ``<h3>`` with no table after
 it (the page repeats the catalog in a mobile view without tables) is not a course table.
 """
 
@@ -42,7 +42,7 @@ EXPECTED_TABLE_HEADERS = (
 )
 
 
-class CatalogLayoutError(Exception):
+class EctsCatalogLayoutError(Exception):
     """The catalog page no longer has the layout the parser reads; its courses must not be trusted."""
 
 
@@ -102,12 +102,12 @@ def parse_ects_catalog(html: str) -> list[dict]:
 
     Returns:
         list[dict]: One dict per course row, with the keys ``upsert_course`` takes besides the cursor and major:
-            ``code``, ``semester``, ``name``, ``is_obligatory``, ``ects``, the five ``HOURS_COLUMNS`` keys,
-            ``assessment_type`` and ``source_url`` (the Polish course card link, None when the row has none).
+            ``code``, ``semester``, ``name``, ``is_obligatory``, ``ects_points``, the five ``HOURS_COLUMNS`` keys,
+            ``assessment_type`` and ``source_url`` (the Polish ECTS card link, None when the row has none).
 
     Raises:
-        CatalogLayoutError: A course table has other columns than ``EXPECTED_TABLE_HEADERS``, a row is neither an
-            elective group row nor a course row with its name and code, or ECTS is not a whole number.
+        EctsCatalogLayoutError: A course table has other columns than ``EXPECTED_TABLE_HEADERS``, a row is neither an
+            elective group row nor a course row with its name and code, or ECTS points are not a whole number.
     """
     soup = BeautifulSoup(html, "html.parser")
 
@@ -146,11 +146,13 @@ def parse_ects_catalog(html: str) -> list[dict]:
         if not table:
             continue
 
-        # Hours and the course card link are read by column position, so a reordered or new column would store wrong
+        # Hours and the ECTS card link are read by column position, so a reordered or new column would store wrong
         # numbers without any other error.
         headers = tuple(th.get_text(strip=True) for th in table.find_all("th"))
         if headers != EXPECTED_TABLE_HEADERS:
-            raise CatalogLayoutError(f"semester {semester} table columns {headers}, expected {EXPECTED_TABLE_HEADERS}")
+            raise EctsCatalogLayoutError(
+                f"semester {semester} table columns {headers}, expected {EXPECTED_TABLE_HEADERS}"
+            )
 
         print(f"\n--- SEMESTER {semester} | {'Obligatory' if is_obligatory else 'Elective'} ---")
 
@@ -170,23 +172,25 @@ def parse_ects_catalog(html: str) -> list[dict]:
             cells = row.find_all("td")
             row_text = row.get_text(" ", strip=True)
             if len(cells) < 8:
-                raise CatalogLayoutError(f"semester {semester}: row with {len(cells)} cells: {row_text!r}")
+                raise EctsCatalogLayoutError(f"semester {semester}: row with {len(cells)} cells: {row_text!r}")
 
             # 1. Name and code, found by their CSS classes rather than position
             name_span = cells[0].find("span", class_="course-name")
             code_span = cells[0].find("span", class_="course-code")
 
             if not name_span or not code_span:
-                raise CatalogLayoutError(f"semester {semester}: course name or code not marked: {row_text!r}")
+                raise EctsCatalogLayoutError(f"semester {semester}: course name or code not marked: {row_text!r}")
 
             subject_name = name_span.get_text(strip=True)
             subject_code = code_span.get_text(strip=True)
 
             # 2. Extract ECTS points
-            ects_text = cells[1].get_text(strip=True)
-            if not ects_text.isdigit():
-                raise CatalogLayoutError(f"semester {semester}: ECTS {ects_text!r} is not a whole number: {row_text!r}")
-            ects = int(ects_text)
+            ects_points_text = cells[1].get_text(strip=True)
+            if not ects_points_text.isdigit():
+                raise EctsCatalogLayoutError(
+                    f"semester {semester}: ECTS points {ects_points_text!r} is not a whole number: {row_text!r}"
+                )
+            ects_points = int(ects_points_text)
 
             # 3. Extract Hours and Exam info
             hours, has_exam = parse_row_hours(cells)
@@ -203,7 +207,7 @@ def parse_ects_catalog(html: str) -> list[dict]:
                 if pdf_link.startswith("/"):
                     pdf_link = f"https://put.poznan.pl{pdf_link}"
 
-            print(f"Parsed -> [{subject_code}] {subject_name} (ECTS: {ects})")
+            print(f"Parsed -> [{subject_code}] {subject_name} (ECTS points: {ects_points})")
 
             courses.append(
                 {
@@ -211,7 +215,7 @@ def parse_ects_catalog(html: str) -> list[dict]:
                     "semester": semester,
                     "name": subject_name,
                     "is_obligatory": is_obligatory,
-                    "ects": ects,
+                    "ects_points": ects_points,
                     **hours,
                     "assessment_type": assessment_type,
                     "source_url": pdf_link,
@@ -227,8 +231,8 @@ def ingest_ects_catalog(cursor: DBCursor, url: str, major_id: int) -> None:
     The courses on the page are stored (inserted, or updated in place), then the major's courses this run did not write
     are deleted, so courses dropped from the catalog disappear here too. A course still in the catalog is never deleted
     and re-inserted, so rows that reference it stay. If the page cannot be downloaded, its layout has changed
-    (``CatalogLayoutError``), or it yields no courses (more likely a layout change than an empty catalog), the stored
-    courses are kept, a warning is printed and the rest of the ingestion continues.
+    (``EctsCatalogLayoutError``), or it yields no courses (more likely a layout change than an empty catalog), the
+    stored courses are kept, a warning is printed and the rest of the ingestion continues.
 
     Args:
         cursor: Database cursor to run the SQL on.
@@ -248,7 +252,7 @@ def ingest_ects_catalog(cursor: DBCursor, url: str, major_id: int) -> None:
     # never wipes the major's courses.
     try:
         courses = parse_ects_catalog(response.text)
-    except CatalogLayoutError as error:
+    except EctsCatalogLayoutError as error:
         print(f"Catalog layout changed, keeping stored courses: {error}")
         return
 

@@ -20,18 +20,18 @@ PostgreSQL:
 
 | Source                                           | What it provides                                                                | Scraper                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------- |
-| ECTS course catalogs on put.poznan.pl            | courses per major and semester, ECTS, hours, exam or not                        | `src/scrapers/html_ects.py`                     |
+| ECTS catalogs on put.poznan.pl                   | courses per major and semester, ECTS, hours, exam or not                        | `src/scrapers/html_ects_catalog.py`             |
 | Admission thresholds PDF                         | minimum points and number of places per major and year                          | `src/scrapers/pdf_thresholds.py`                |
 | Informator PP (the university's staff directory) | faculty units, staff, administrative functions, office hours                    | `src/scrapers/informator_staff_office_hours.py` |
-| Course cards (PDFs linked from the catalogs)     | each course's prerequisites, topics, how it is passed, literature, coordinators | `src/scrapers/pdf_course_cards.py`              |
+| ECTS cards (PDFs linked from the catalogs)       | each course's prerequisites, topics, how it is passed, literature, coordinators | `src/scrapers/pdf_ects_cards.py`                |
 
-Each course card section is stored with a vector (OpenAI embeddings), so it can be found by
+Each ECTS card section is stored with a vector (OpenAI embeddings), so it can be found by
 meaning.
 
 **Answering (online).** An LLM agent (LangChain + OpenAI) receives the question and answers it
 by calling read-only database tools — one tool per table (`src/database/repository.py`).
 Structured facts like thresholds, ECTS or hours are always read with SQL, because similarity
-search is unreliable on numbers. Only the course cards' text is searched by similarity, after
+search is unreliable on numbers. Only the ECTS cards' text is searched by similarity, after
 filtering by course, major, semester or section, so "which course covers 3D graphics?" finds the
 right card even when it uses other words. The agent's rules (cite the source, ask when a name is
 ambiguous, refuse questions outside WIiT) are in its system prompt in `src/templates.py`.
@@ -51,7 +51,7 @@ Python 3.12 or newer.
    ```
    `.env.example` explains every setting. The database values can stay as they are. To chat with
    the bot or run the evaluation you need an `OPENAI_API_KEY`. Ingestion works without one, but
-   then skips computing the course card vectors.
+   then skips computing the ECTS card vectors.
 3. Start the database:
    ```bash
    docker-compose -f docker/docker-compose.yml --env-file .env up -d
@@ -69,10 +69,10 @@ uv run src/run_ingestion.py
 ```
 
 This fills the database in a single transaction: majors and their ECTS courses, admission
-thresholds, faculty units and staff from Informator, then the course cards and a vector of each
-of their sections. The first run downloads every course card PDF into `data/course_cards/`
+thresholds, faculty units and staff from Informator, then the ECTS cards and a vector of each
+of their sections. The first run downloads every ECTS card PDF into `data/ects_cards/`
 (several hundred files with pauses between them, so over an hour); later runs read them from there
-and take a few minutes. A course card that cannot be downloaded or read is skipped and listed at
+and take a few minutes. An ECTS card that cannot be downloaded or read is skipped and listed at
 the end. Vectors are computed only for new or changed text, so later runs cost next to nothing.
 Before running it:
 
@@ -196,7 +196,7 @@ src/
   agent.py               builds the agent and asks it a question
   templates.py           all prompts: the agent's and the judges'
   config.py              settings read from .env
-  embeddings.py          vectors of the course card sections
+  embeddings.py          vectors of the ECTS card sections
   scrapers/              one scraper per data source
   database/
     queries/             all SQL, one file per table

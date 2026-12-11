@@ -62,7 +62,7 @@ ALLOWED_VOCABULARY = {
     "part-time",
     "bachelor-of-engineering",  # fixed codes
     "wiit",
-    # Course card section names: the `section` vocabulary of search_course_cards, listed in its docstring.
+    # ECTS card section names: the `section` vocabulary of search_ects_cards, listed in its docstring.
     "wymagania wstepne",
     "cel przedmiotu",
     "przedmiotowe efekty uczenia sie",
@@ -128,7 +128,7 @@ def leak_needles() -> dict[str, str]:
     """Collect what must not appear in a model-facing text, each with where it came from.
 
     From the benchmark: every question (earlier turns included), the ``entities``, ``expected_data`` and the arguments
-    (or, for a course card search, the ``expected_sections``) of every expected or alternative call, plus numbers and
+    (or, for an ECTS card search, the ``expected_sections``) of every expected or alternative call, plus numbers and
     room codes from the reference answers. From the calibration set: every question and answer.
 
     Returns:

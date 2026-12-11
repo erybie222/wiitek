@@ -8,16 +8,16 @@ Steps, in order (later steps depend on earlier ones):
 4. faculty units, staff, their functions and office hours from Informator;
 5. the sections of every course's card PDF, and the course's teaching language
    printed on it — read from the links stored in step 2, downloaded once into
-   ``data/course_cards/`` and parsed from there (the catalog in step 2 has no
+   ``data/ects_cards/`` and parsed from there (the catalog in step 2 has no
    language, so a course's language stays empty until its card is read);
-6. a vector for every section from step 5, for the course card search —
+6. a vector for every section from step 5, for the ECTS card search —
    computed only for new or changed text.
 
 Everything runs in one transaction that is committed at the end, so a crash
 leaves the database as it was. Two steps are exceptions, reported and skipped
 instead of undoing the rest: step 3 when the PDF is missing or not laid out as
 expected, and step 4, which needs a browser cookie that often expires (staff
-saved before the failure are kept). Step 5 skips, one by one, the course cards it
+saved before the failure are kept). Step 5 skips, one by one, the ECTS cards it
 cannot download or read, keeping their stored sections and language. Step 6 is
 skipped without an OpenAI key and stops at an API error, keeping the vectors
 computed so far; the next run computes the missing ones.
@@ -33,10 +33,10 @@ from datetime import date
 from database.connection import close_pool, get_db_connection
 from database.queries.faculties import insert_wiit_faculty
 from database.queries.majors import upsert_major
-from embeddings import embed_course_card_sections
-from scrapers.html_ects import ingest_ects_catalog
+from embeddings import embed_ects_card_sections
+from scrapers.html_ects_catalog import ingest_ects_catalog
 from scrapers.informator_staff_office_hours import ingest_informator
-from scrapers.pdf_course_cards import ingest_course_cards
+from scrapers.pdf_ects_cards import ingest_ects_cards
 from scrapers.pdf_thresholds import (
     ThresholdsPdfError,
     find_thresholds_pdf,
@@ -65,7 +65,7 @@ def academic_year_start(today: date) -> int:
 ACADEMIC_YEAR = academic_year_start(date.today())
 # ECTS catalogs are published per academic year, e.g. .../2026_2027; the one of
 # the year in progress always exists, the next one may not be published yet.
-BASE_ECTS_URL = f"https://put.poznan.pl/karty-ects/{ACADEMIC_YEAR}_{ACADEMIC_YEAR + 1}"
+ECTS_CATALOG_BASE_URL = f"https://put.poznan.pl/karty-ects/{ACADEMIC_YEAR}_{ACADEMIC_YEAR + 1}"
 # Last part of every catalog URL: full-time ("stacjonarne") first-cycle studies.
 STUDY_PATH = "stacjonarne/studia%20pierwszego%20stopnia"
 
@@ -118,7 +118,7 @@ def main() -> None:
                 )
                 # The major name is a URL path segment, so spaces become %20.
                 normalized_major_name = major.replace(" ", "%20")
-                major_catalog_url = f"{BASE_ECTS_URL}/{normalized_major_name}/{STUDY_PATH}"
+                major_catalog_url = f"{ECTS_CATALOG_BASE_URL}/{normalized_major_name}/{STUDY_PATH}"
 
                 ingest_ects_catalog(cursor, major_catalog_url, major_id=major_id)
 
@@ -135,7 +135,7 @@ def main() -> None:
                 # English-taught majors' catalog path is "<Polish name>_<English name>".
                 major_name = f"{major[0]}_{major[1]}"
                 normalized_major_name = major_name.replace(" ", "%20")
-                major_catalog_url = f"{BASE_ECTS_URL}/{normalized_major_name}/{STUDY_PATH}"
+                major_catalog_url = f"{ECTS_CATALOG_BASE_URL}/{normalized_major_name}/{STUDY_PATH}"
                 ingest_ects_catalog(cursor, major_catalog_url, major_id=major_id)
 
             # Needs the majors above: rows are matched to them by name. A missing
@@ -153,13 +153,13 @@ def main() -> None:
             except RuntimeError as error:
                 print(f"Informator staff scraping aborted: {error}")
 
-            # Last, because the first run downloads every course card (over
+            # Last, because the first run downloads every ECTS card (over
             # an hour) and the Informator cookie could expire meanwhile. Needs
-            # the courses from step 2: it reads their course card links.
-            ingest_course_cards(cursor)
+            # the courses from step 2: it reads their ECTS card links.
+            ingest_ects_cards(cursor)
 
             # Needs the sections just stored. Skips itself without an API key.
-            embed_course_card_sections(cursor)
+            embed_ects_card_sections(cursor)
     finally:
         close_pool()
 

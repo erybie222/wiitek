@@ -52,10 +52,10 @@ UI_TEXT = {
         "last_week": "Ostatnie 7 dni",
         "older": "Starsze",
         "language": "Język",
-        "data_note": "Dane: progi punktowe (PDF), katalog ECTS, karty przedmiotów, Informator PP.",
+        "data_note": "Dane: progi punktowe (PDF), katalog ECTS, karty ECTS, Informator PP.",
         "badge": "Każda liczba w odpowiedzi ma podane źródło",
         "welcome": "W czym mogę pomóc?",
-        "welcome_text": "Pytaj o progi punktowe, plany studiów, karty przedmiotów i konsultacje "
+        "welcome_text": "Pytaj o progi punktowe, plany studiów, karty ECTS i konsultacje "
         "na Wydziale Informatyki i Telekomunikacji PP.",
         "input": "Zadaj pytanie o studia na WIiT…",
         "follow_up": "Zadaj pytanie uzupełniające…",
@@ -66,7 +66,7 @@ UI_TEXT = {
         "no_tools": "Odpowiedź bez sięgania do danych",
         "failed": "Nie udało się odpowiedzieć",
         "sources": "Źródła",
-        "course_card": "Karta przedmiotu",
+        "ects_card": "Karta ECTS",
         "thresholds": "Progi punktowe (PDF)",
         "staff_card": "Informator PP",
         "ects_catalog": "Katalog ECTS",
@@ -81,10 +81,10 @@ UI_TEXT = {
         "last_week": "Last 7 days",
         "older": "Older",
         "language": "Language",
-        "data_note": "Data: admission thresholds (PDF), ECTS catalog, course cards, Informator PP.",
+        "data_note": "Data: admission thresholds (PDF), ECTS catalog, ECTS cards, Informator PP.",
         "badge": "Every number in an answer cites its source",
         "welcome": "How can I help?",
-        "welcome_text": "Ask about admission thresholds, study plans, course cards and office hours "
+        "welcome_text": "Ask about admission thresholds, study plans, ECTS cards and office hours "
         "at the Faculty of Computing and Telecommunications, Poznań University of Technology.",
         "input": "Ask about studying at WIiT…",
         "follow_up": "Ask a follow-up question…",
@@ -95,7 +95,7 @@ UI_TEXT = {
         "no_tools": "Answered without the data",
         "failed": "Could not answer",
         "sources": "Sources",
-        "course_card": "Course card",
+        "ects_card": "ECTS card",
         "thresholds": "Admission thresholds (PDF)",
         "staff_card": "Informator PP",
         "ects_catalog": "ECTS catalog",
@@ -109,7 +109,7 @@ LANGUAGES = list(UI_TEXT)
 TOOL_TOPICS = {
     "get_admission_threshold": {"PL": "progi punktowe", "EN": "admission thresholds"},
     "get_course": {"PL": "plany studiów", "EN": "study plans"},
-    "search_course_cards": {"PL": "karty przedmiotów", "EN": "course cards"},
+    "search_ects_cards": {"PL": "karty ECTS", "EN": "ECTS cards"},
     "get_staff": {"PL": "pracownicy", "EN": "staff"},
     "get_staff_function": {"PL": "pracownicy", "EN": "staff"},
     "get_office_hour": {"PL": "konsultacje", "EN": "office hours"},
@@ -126,7 +126,7 @@ EXAMPLES = {
         (":material/calendar_month:", "Plany studiów", "Jakie przedmioty są na 3. semestrze Bioinformatyki?"),
         (
             ":material/description:",
-            "Karty przedmiotów",
+            "Karty ECTS",
             "Jak się zalicza Technikę kwantową na Mikroelektronice i komunikacji cyfrowej?",
         ),
         (":material/person:", "Prowadzący i konsultacje", "Kto prowadzi Bazy danych na Informatyce?"),
@@ -140,17 +140,17 @@ EXAMPLES = {
         (":material/calendar_month:", "Study plans", "Which courses are in the 4th semester of Teleinformatics?"),
         (
             ":material/description:",
-            "Course cards",
+            "ECTS cards",
             "What do students learn in Virtualization Methods on Cybersecurity?",
         ),
         (":material/person:", "Lecturers and office hours", "Who teaches Databases on Computer Science?"),
     ],
 }
 
-# A course card link as the database stores it: spaces and brackets unescaped, e.g.
+# An ECTS card link as the database stores it: spaces and brackets unescaped, e.g.
 # "https://put.poznan.pl/cards/.../studia pierwszego stopnia/4/Systemy baz danych (SBD).pdf". Markdown would end the link
 # at the first space, so these are escaped before an answer is shown.
-COURSE_CARD_LINK = re.compile(r"https://put\.poznan\.pl/cards/[^\n<>]*?\.pdf")
+ECTS_CARD_LINK = re.compile(r"https://put\.poznan\.pl/cards/[^\n<>]*?\.pdf")
 # The answer's closing source line, which the agent writes as "Źródło: … (dane z 2026-11-15)" or in English.
 SOURCE_LINE = re.compile(r"^\W*(źródł[oa]|sources?)\W*:", re.IGNORECASE | re.MULTILINE)
 # The same citation when the agent slipped: any one-word label, in any language, at the start of a line or right after
@@ -204,16 +204,16 @@ def tool_calls_of(messages: list[BaseMessage]) -> list[dict]:
 
 
 def linkable(text: str) -> str:
-    """Escape the spaces and brackets of course card links, so Markdown shows each as one whole link.
+    """Escape the spaces and brackets of ECTS card links, so Markdown shows each as one whole link.
 
     Args:
         text: Answer text.
 
     Returns:
-        str: The same text; only inside course card links (".pdf" under put.poznan.pl/cards/) are " ", "(" and ")"
+        str: The same text; only inside ECTS card links (".pdf" under put.poznan.pl/cards/) are " ", "(" and ")"
             replaced by "%20", "%28" and "%29".
     """
-    return COURSE_CARD_LINK.sub(
+    return ECTS_CARD_LINK.sub(
         lambda link: link.group().replace(" ", "%20").replace("(", "%28").replace(")", "%29"), text
     )
 
@@ -226,13 +226,13 @@ def describe_source(url: str, text: dict[str, str]) -> tuple[str, str]:
         text: The interface language's labels (``UI_TEXT``).
 
     Returns:
-        tuple[str, str]: Title and kind, e.g. ("Systemy baz danych (SBD)", "Karta przedmiotu · Informatyka").
+        tuple[str, str]: Title and kind, e.g. ("Systemy baz danych (SBD)", "Karta ECTS · Informatyka").
     """
-    if COURSE_CARD_LINK.fullmatch(url):
+    if ECTS_CARD_LINK.fullmatch(url):
         parts = unquote(url).split("/")
         # .../cards/<academic year>/<major[_English name]>/.../<course (CODE)>.pdf
         major = parts[5].split("_")[0] if len(parts) > 5 else ""
-        return parts[-1].removesuffix(".pdf"), f"{text['course_card']} · {major}".rstrip(" ·")
+        return parts[-1].removesuffix(".pdf"), f"{text['ects_card']} · {major}".rstrip(" ·")
     if "informator.put.poznan.pl" in url:
         return text["staff_card"], url.split("//", 1)[-1].split("/", 1)[0]
     if "/karty-ects/" in url:
@@ -266,8 +266,8 @@ def split_sources(answer: str, text: dict[str, str]) -> tuple[str, list[dict]]:
     sources: list[dict] = []
     for pdf in THRESHOLDS_FILE.findall(block):
         sources.append({"title": text["thresholds"], "detail": pdf.strip().rsplit("/", 1)[-1], "url": None})
-    card_links = COURSE_CARD_LINK.findall(block)
-    rest = COURSE_CARD_LINK.sub(" ", block)
+    card_links = ECTS_CARD_LINK.findall(block)
+    rest = ECTS_CARD_LINK.sub(" ", block)
     for url in [*card_links, *(link.rstrip(".,;") for link in OTHER_LINK.findall(rest))]:
         if any(source["url"] == url for source in sources):
             continue

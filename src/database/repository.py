@@ -26,8 +26,8 @@ from database.connection import get_db_connection
 from database.queries.admission_thresholds import (
     get_admission_threshold as _get_admission_threshold,
 )
-from database.queries.course_card_sections import (
-    search_course_cards as _search_course_cards,
+from database.queries.ects_card_sections import (
+    search_ects_cards as _search_ects_cards,
 )
 from database.queries.courses import get_course as _get_course
 from database.queries.departments import get_department as _get_department
@@ -218,19 +218,20 @@ def get_office_hour(staff_id: int, day_of_week: str | None = None) -> tuple[str,
 
 
 @tool(parse_docstring=True, response_format="content_and_artifact")
-def search_course_cards(
+def search_ects_cards(
     query: str,
     course_name: str | None = None,
     major_name: str | None = None,
     semester: int | None = None,
     section: str | None = None,
 ) -> tuple[str, list[dict]]:
-    """Search the course cards (karty przedmiotów): the document describing each course of a major's study plan.
+    """Search the ECTS cards (karty ECTS): the document describing each course of a major's study plan.
 
     Use it for what a course covers and how it runs: its topics, prerequisites, learning outcomes, how it is assessed
-    and graded, teaching methods, literature, coordinators and lecturers. Users may call a course card a "sylabus". It
-    also answers questions that name no course ("on which course do they teach..."): leave course_name unset and put the
-    topic in query. ECTS, hours and whether a course ends with an exam always come from get_course, never from here.
+    and graded, teaching methods, literature, coordinators and lecturers. Users may call an ECTS card a "karta
+    przedmiotu" or a "sylabus". It also answers questions that name no course ("on which course do they teach..."):
+    leave course_name unset and put the topic in query. ECTS, hours and whether a course ends with an exam always come
+    from get_course, never from here.
 
     A course named without its major needs no major lookup first: search with course_name alone, and each result says
     which majors the course is on.
@@ -258,7 +259,7 @@ def search_course_cards(
     query_embedding = vector_literal(embedder.embed_query(query))
     with get_db_connection() as conn, conn.cursor() as cursor:
         # Compared only with vectors of the model that embedded the query.
-        rows = _search_course_cards(cursor, query_embedding, embedder.model, course_name, major_name, semester, section)
+        rows = _search_ects_cards(cursor, query_embedding, embedder.model, course_name, major_name, semester, section)
     return json.dumps(rows, ensure_ascii=False), rows
 
 
@@ -267,7 +268,7 @@ TOOLS = [
     get_major,
     get_admission_threshold,
     get_course,
-    search_course_cards,
+    search_ects_cards,
     get_department,
     get_staff,
     get_staff_function,

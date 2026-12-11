@@ -1,4 +1,4 @@
-"""SQL for the ``course_card_sections`` table: sections of the course card PDFs.
+"""SQL for the ``ects_card_sections`` table: sections of the ECTS card PDFs.
 
 Each row belongs to one course row (``course_code``, ``major_id``, ``semester``) and is deleted with it
 (``ON DELETE CASCADE``), so nothing here has to remove sections of courses that left the catalog.
@@ -11,7 +11,7 @@ from psycopg import Cursor as DBCursor
 from database.serialization import row_to_dict
 
 
-def upsert_course_card_section(
+def upsert_ects_card_section(
     cursor: DBCursor,
     course_code: str,
     major_id: int,
@@ -21,7 +21,7 @@ def upsert_course_card_section(
     chunk_index: int,
     content: str,
 ) -> None:
-    """Insert one piece of a course card section, or update it if it is already stored.
+    """Insert one piece of an ECTS card section, or update it if it is already stored.
 
     When the stored text changes, its vector is cleared with it, so a vector of the old text can never be searched; the
     embedding step computes a new one. An unchanged text keeps its vector.
@@ -31,14 +31,14 @@ def upsert_course_card_section(
         course_code: Catalog code of the course, e.g. "S1Inf1>ALIN".
         major_id: Id of the major whose catalog lists the course.
         semester: Semester the catalog lists the course in.
-        source_url: Link to the course card PDF the text was read from.
+        source_url: Link to the ECTS card PDF the text was read from.
         section: Section heading as printed in the PDF, e.g. "Literatura".
         chunk_index: Position of the piece within its section; 0 while sections are stored whole.
         content: Text of the piece.
     """
     cursor.execute(
         """
-        INSERT INTO course_card_sections
+        INSERT INTO ects_card_sections
         (course_code, major_id, semester, source_url, section, chunk_index, content)
         VALUES (%s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (course_code, major_id, semester, section, chunk_index)
@@ -46,12 +46,12 @@ def upsert_course_card_section(
             source_url = EXCLUDED.source_url,
             content = EXCLUDED.content,
             -- Every expression here reads the row as it was before this update.
-            content_hash = CASE WHEN course_card_sections.content = EXCLUDED.content
-                                THEN course_card_sections.content_hash END,
-            embedding = CASE WHEN course_card_sections.content = EXCLUDED.content
-                             THEN course_card_sections.embedding END,
-            embedding_model = CASE WHEN course_card_sections.content = EXCLUDED.content
-                                   THEN course_card_sections.embedding_model END,
+            content_hash = CASE WHEN ects_card_sections.content = EXCLUDED.content
+                                THEN ects_card_sections.content_hash END,
+            embedding = CASE WHEN ects_card_sections.content = EXCLUDED.content
+                             THEN ects_card_sections.embedding END,
+            embedding_model = CASE WHEN ects_card_sections.content = EXCLUDED.content
+                                   THEN ects_card_sections.embedding_model END,
             last_updated = CURRENT_TIMESTAMP;
     """,
         (course_code, major_id, semester, source_url, section, chunk_index, content),
@@ -59,7 +59,7 @@ def upsert_course_card_section(
 
 
 def get_sections_for_embedding(cursor: DBCursor) -> list[dict]:
-    """List every stored course card piece with what the embedding step needs to decide whether its vector is current.
+    """List every stored ECTS card piece with what the embedding step needs to decide whether its vector is current.
 
     Args:
         cursor: Database cursor of the ingestion run.
@@ -72,7 +72,7 @@ def get_sections_for_embedding(cursor: DBCursor) -> list[dict]:
     """
     cursor.execute("""
         SELECT s.id, c.name, s.section, s.content, s.content_hash, s.embedding_model, s.embedding IS NOT NULL
-        FROM course_card_sections s
+        FROM ects_card_sections s
         JOIN courses c USING (course_code, major_id, semester)
         ORDER BY s.id;
     """)
@@ -83,7 +83,7 @@ def get_sections_for_embedding(cursor: DBCursor) -> list[dict]:
 def copy_embedding_by_hash(cursor: DBCursor, ids: list[int], content_hash: str, embedding_model: str) -> bool:
     """Give pieces the vector another piece already has for the same text and model, without asking the API.
 
-    This is how the copies of a faculty-wide course card (PE, listed on every major) share one computed vector.
+    This is how the copies of a faculty-wide ECTS card (PE, listed on every major) share one computed vector.
 
     Args:
         cursor: Database cursor of the ingestion run.
@@ -96,10 +96,10 @@ def copy_embedding_by_hash(cursor: DBCursor, ids: list[int], content_hash: str, 
     """
     cursor.execute(
         """
-        UPDATE course_card_sections AS target
+        UPDATE ects_card_sections AS target
         SET embedding = source.embedding, content_hash = %s, embedding_model = %s
         FROM (
-            SELECT embedding FROM course_card_sections
+            SELECT embedding FROM ects_card_sections
             WHERE content_hash = %s AND embedding_model = %s AND embedding IS NOT NULL
             LIMIT 1
         ) AS source
@@ -124,7 +124,7 @@ def set_embedding(cursor: DBCursor, ids: list[int], content_hash: str, embedding
     """
     cursor.execute(
         """
-        UPDATE course_card_sections
+        UPDATE ects_card_sections
         SET embedding = %s::vector, content_hash = %s, embedding_model = %s
         WHERE id = ANY(%s);
     """,
@@ -133,7 +133,7 @@ def set_embedding(cursor: DBCursor, ids: list[int], content_hash: str, embedding
 
 
 def delete_sections_not_seen_in_run(cursor: DBCursor, course_code: str, major_id: int, semester: int) -> int:
-    """Delete the course card pieces of one course that the current ingestion run has not written.
+    """Delete the ECTS card pieces of one course that the current ingestion run has not written.
 
     Call it right after storing the course's card: what is left unwritten is a section the PDF no longer has. A row
     written in this run has ``last_updated`` equal to ``CURRENT_TIMESTAMP``, which Postgres fixes at the start of the
@@ -150,7 +150,7 @@ def delete_sections_not_seen_in_run(cursor: DBCursor, course_code: str, major_id
     """
     cursor.execute(
         """
-        DELETE FROM course_card_sections
+        DELETE FROM ects_card_sections
         WHERE course_code = %s AND major_id = %s AND semester = %s
           AND last_updated IS DISTINCT FROM CURRENT_TIMESTAMP;
     """,
@@ -159,7 +159,7 @@ def delete_sections_not_seen_in_run(cursor: DBCursor, course_code: str, major_id
     return cursor.rowcount
 
 
-def course_card_section_exists(cursor: DBCursor, course_code: str, section: str) -> bool:
+def ects_card_section_exists(cursor: DBCursor, course_code: str, section: str) -> bool:
     """Say whether a course's card has this section stored.
 
     Used by the evaluation to tell a benchmark typo (or a section the parser did not store) from an agent that searched
@@ -177,7 +177,7 @@ def course_card_section_exists(cursor: DBCursor, course_code: str, section: str)
     cursor.execute(
         """
         SELECT EXISTS (
-            SELECT 1 FROM course_card_sections
+            SELECT 1 FROM ects_card_sections
             WHERE course_code = %s AND section = %s
         );
     """,
@@ -186,7 +186,7 @@ def course_card_section_exists(cursor: DBCursor, course_code: str, section: str)
     return cursor.fetchone()[0]
 
 
-def search_course_cards(
+def search_ects_cards(
     cursor: DBCursor,
     query_embedding: str,
     embedding_model: str,
@@ -196,10 +196,10 @@ def search_course_cards(
     section: str | None = None,
     limit: int = 8,
 ) -> list[dict]:
-    """Find the course card fragments closest in meaning to a query, within optional filters.
+    """Find the ECTS card fragments closest in meaning to a query, within optional filters.
 
     The filters narrow the rows first; only those get a distance to the query. Fragments with the same text (the copies
-    of a faculty-wide course card, like PE) come back once, listing every course they belong to, and ``limit`` counts
+    of a faculty-wide ECTS card, like PE) come back once, listing every course they belong to, and ``limit`` counts
     those groups — otherwise the copies of one fragment could fill every place. Only vectors of ``embedding_model`` are
     compared; a section without one is not found.
 
@@ -228,7 +228,7 @@ def search_course_cards(
             SELECT s.section, s.content, s.content_hash, s.last_updated, s.course_code, c.name AS course_name,
                    m.polish_name AS major_name, s.semester, s.source_url,
                    s.embedding <=> %s::vector AS distance
-            FROM course_card_sections s
+            FROM ects_card_sections s
             JOIN courses c USING (course_code, major_id, semester)
             JOIN majors m ON m.id = s.major_id
             WHERE s.embedding_model = %s AND s.embedding IS NOT NULL
@@ -269,12 +269,12 @@ def search_course_cards(
     return [row_to_dict(columns, row) for row in cursor.fetchall()]
 
 
-def delete_course_card_sections(cursor: DBCursor) -> None:
-    """Delete every course card piece (used by ``clean_db.py``).
+def delete_ects_card_sections(cursor: DBCursor) -> None:
+    """Delete every ECTS card piece (used by ``clean_db.py``).
 
     Args:
         cursor: Database cursor to run the SQL on.
     """
     cursor.execute("""
-        DELETE FROM course_card_sections;
+        DELETE FROM ects_card_sections;
     """)

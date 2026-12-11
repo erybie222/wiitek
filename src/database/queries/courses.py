@@ -40,7 +40,7 @@ def upsert_course(
     semester: int,
     name: str,
     is_obligatory: bool,
-    ects: int,
+    ects_points: int,
     hours_lecture: int | None,
     hours_classes: int | None,
     hours_lab: int | None,
@@ -53,7 +53,7 @@ def upsert_course(
 
     A course is one row of a major's catalog: the same code can be listed on several majors' pages (e.g. PE electives)
     and in more than one semester, and each listing is stored as its own row. The teaching language is not set here: the
-    catalog does not print it, so the course card step writes it (``set_course_language``) and an update keeps it.
+    catalog does not print it, so the ECTS card step writes it (``set_course_language``) and an update keeps it.
 
     Args:
         cursor: Database cursor to run the SQL on.
@@ -62,26 +62,26 @@ def upsert_course(
         semester: Semester number, 1 to 8.
         name: Course name.
         is_obligatory: True for an obligatory course, False for an elective.
-        ects: ECTS points.
+        ects_points: ECTS points.
         hours_lecture: Lecture hours; all five hours values are None when the catalog gives no hours for the course.
         hours_classes: Classes hours.
         hours_lab: Lab hours.
         hours_project: Project hours.
         hours_other: Hours of any other form, e.g. a placement.
         assessment_type: "Egzamin" (exam) or "Zaliczenie z ocena" (graded credit).
-        source_url: Link to the course card PDF, or None if the catalog has none.
+        source_url: Link to the ECTS card PDF, or None if the catalog has none.
     """
     cursor.execute(
         """
         INSERT INTO courses
-        (course_code, major_id, semester, name, is_obligatory, ects,
+        (course_code, major_id, semester, name, is_obligatory, ects_points,
          hours_lecture, hours_classes, hours_lab, hours_project, hours_other, assessment_type, source_url)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (course_code, major_id, semester)
         DO UPDATE SET
             name = EXCLUDED.name,
             is_obligatory = EXCLUDED.is_obligatory,
-            ects = EXCLUDED.ects,
+            ects_points = EXCLUDED.ects_points,
             hours_lecture = EXCLUDED.hours_lecture,
             hours_classes = EXCLUDED.hours_classes,
             hours_lab = EXCLUDED.hours_lab,
@@ -97,7 +97,7 @@ def upsert_course(
             semester,
             name,
             is_obligatory,
-            ects,
+            ects_points,
             hours_lecture,
             hours_classes,
             hours_lab,
@@ -110,7 +110,7 @@ def upsert_course(
 
 
 def set_course_language(cursor: DBCursor, course_code: str, major_id: int, semester: int, language: str) -> None:
-    """Store a course's teaching language, read from its course card.
+    """Store a course's teaching language, read from its ECTS card.
 
     ``last_updated`` is left alone: the catalog step set it earlier in the same run, and it is what marks the course as
     still listed.
@@ -120,7 +120,7 @@ def set_course_language(cursor: DBCursor, course_code: str, major_id: int, semes
         course_code: Catalog code of the course.
         major_id: Id of the major whose catalog lists it.
         semester: Semester it is listed in.
-        language: The course card's "Język oferowanego przedmiotu" value as printed, e.g. "angielski".
+        language: The ECTS card's "Język oferowanego przedmiotu" value as printed, e.g. "angielski".
     """
     cursor.execute(
         """
@@ -158,13 +158,13 @@ def get_course(
             ``name`` (str) — course name.
             ``semester`` (int) — semester number.
             ``is_obligatory`` (bool) — as in the arguments.
-            ``language`` (str | None) — teaching language from the course card, e.g. "polski" or "angielski"; None
-                when no course card was read, so the language is unknown.
-            ``ects`` (int) — ECTS points.
+            ``language`` (str | None) — teaching language from the ECTS card, e.g. "polski" or "angielski"; None
+                when no ECTS card was read, so the language is unknown.
+            ``ects_points`` (int) — ECTS points.
             ``hours_lecture`` / ``hours_classes`` / ``hours_lab`` / ``hours_project`` / ``hours_other`` (int | None) —
                 hours per semester of each form; all None when the catalog gives no hours for the course.
             ``assessment_type`` (str) — "Egzamin" or "Zaliczenie z ocena".
-            ``source_url`` (str | None) — course card link.
+            ``source_url`` (str | None) — ECTS card link.
             ``last_updated`` (str) — when the row was last written (ISO date-time).
     """
     # Substring match, so "Analiza" also finds "Analiza matematyczna 1";
@@ -176,7 +176,7 @@ def get_course(
     cursor.execute(
         """
         SELECT c.course_code, c.name, c.semester, c.is_obligatory, c.language,
-               c.ects, c.hours_lecture, c.hours_classes, c.hours_lab, c.hours_project, c.hours_other,
+               c.ects_points, c.hours_lecture, c.hours_classes, c.hours_lab, c.hours_project, c.hours_other,
                c.assessment_type, c.source_url, c.last_updated
         FROM courses c
         JOIN majors m ON m.id = c.major_id
@@ -208,7 +208,7 @@ def get_course(
         "semester",
         "is_obligatory",
         "language",
-        "ects",
+        "ects_points",
         "hours_lecture",
         "hours_classes",
         "hours_lab",
@@ -222,7 +222,7 @@ def get_course(
 
 
 def get_courses_with_card_links(cursor: DBCursor) -> list[dict]:
-    """List every stored course that links to a course card PDF.
+    """List every stored course that links to an ECTS card PDF.
 
     Args:
         cursor: Database cursor to run the SQL on.
@@ -230,7 +230,7 @@ def get_courses_with_card_links(cursor: DBCursor) -> list[dict]:
     Returns:
         list[dict]: One dict per course row, ordered by link; courses without a link are left out. Each dict:
             ``course_code`` (str) — catalog code, e.g. "S1Inf1>ALIN". ``major_id`` (int) — id of the major whose catalog
-            lists it. ``semester`` (int) — semester it is listed in. ``source_url`` (str) — link to its course card
+            lists it. ``semester`` (int) — semester it is listed in. ``source_url`` (str) — link to its ECTS card
             PDF, e.g.
         "https: //put.poznan.pl/cards/2026_2027/Informatyka/.../Algebra liniowa (ALIN).pdf".
     """

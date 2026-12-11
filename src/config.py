@@ -149,7 +149,7 @@ class AgentSettings(OpenAISettings):
 
 @dataclass
 class EmbeddingSettings(OpenAISettings):
-    """Settings of the model that turns course card sections and search queries into vectors (``EMBEDDING_MODEL``).
+    """Settings of the model that turns ECTS card sections and search queries into vectors (``EMBEDDING_MODEL``).
 
     Stored vectors are only comparable with vectors of the same model, so changing the model means recomputing every
     stored one — the next ingestion run does that by itself. The search needs the key (``require_api_key``), but
