@@ -9,8 +9,11 @@ semester. The page structure the scraper relies on:
   columns name+code, ECTS, hours (lecture, classes, lab, project, other) and
   links to the course card.
 
-If the university changes this layout, the scraper silently finds fewer
-courses, so check the printed course list after a run.
+A change to this layout raises ``CatalogLayoutError`` and the major's stored courses are kept, rather than storing
+wrong numbers or letting the sync delete courses the parser could no longer read: every course table must have exactly
+the columns ``EXPECTED_TABLE_HEADERS`` (hours and links are read by position), every row other than an elective group
+row must be a course row with its name and code marked, and ECTS must be a whole number. A ``<h3>`` with no table after
+it (the page repeats the catalog in a mobile view without tables) is not a course table.
 """
 
 from __future__ import annotations
@@ -25,6 +28,22 @@ from database.queries.courses import delete_courses_not_seen_in_run, upsert_cour
 
 # Where each form of classes sits in a catalog row; "other" holds e.g. a placement's hours.
 HOURS_COLUMNS = {"hours_lecture": 2, "hours_classes": 3, "hours_lab": 4, "hours_project": 5, "hours_other": 6}
+# The header of every course table, in order; HOURS_COLUMNS and the "PL" link column (index 7) rely on it.
+EXPECTED_TABLE_HEADERS = (
+    "Nazwa przedmiotu",
+    "ECTS",
+    "Wykład",
+    "Ćwiczenia",
+    "Laboratoria",
+    "Projekty",
+    "Inne",
+    "PL",
+    "EN",
+)
+
+
+class CatalogLayoutError(Exception):
+    """The catalog page no longer has the layout the parser reads; its courses must not be trusted."""
 
 
 def parse_hours(hours_str: str) -> tuple[int, bool]:
@@ -75,33 +94,23 @@ def parse_row_hours(cells: list[Tag]) -> tuple[dict[str, int | None], bool]:
     return hours, parsed_cells["hours_lecture"][1]
 
 
-def ingest_ects_catalog(cursor: DBCursor, url: str, major_id: int) -> None:
-    """Make the database hold exactly the courses on one major's catalog page.
-
-    The courses on the page are stored (inserted, or updated in place), then the major's courses this run did not write
-    are deleted, so courses dropped from the catalog disappear here too. A course still in the catalog is never deleted
-    and re-inserted, so rows that reference it stay. If the page cannot be downloaded, or yields no courses (more likely
-    a layout change than an empty catalog), the stored courses are kept, a warning is printed and the rest of the
-    ingestion continues.
+def parse_ects_catalog(html: str) -> list[dict]:
+    """Read every course row of one major's catalog page.
 
     Args:
-        cursor: Database cursor to run the SQL on.
-        url: Address of the major's catalog page.
-        major_id: Id of the major the courses belong to.
+        html: The catalog page.
+
+    Returns:
+        list[dict]: One dict per course row, with the keys ``upsert_course`` takes besides the cursor and major:
+            ``code``, ``semester``, ``name``, ``is_obligatory``, ``ects``, the five ``HOURS_COLUMNS`` keys,
+            ``assessment_type`` and ``source_url`` (the Polish course card link, None when the row has none).
+
+    Raises:
+        CatalogLayoutError: A course table has other columns than ``EXPECTED_TABLE_HEADERS``, a row is neither an
+            elective group row nor a course row with its name and code, or ECTS is not a whole number.
     """
-    print(f"Fetching full catalog from: {url}")
+    soup = BeautifulSoup(html, "html.parser")
 
-    try:
-        response = requests.get(url)
-        response.raise_for_status()
-    except requests.exceptions.RequestException as e:
-        print(f"Error fetching the catalog, keeping stored courses: {e}")
-        return
-
-    soup = BeautifulSoup(response.text, "html.parser")
-
-    # Parsed first and stored only at the end, so a page that yields nothing
-    # never wipes the major's courses.
     courses: list[dict] = []
 
     # Find all h3 headers (Obligatory / Elective subjects)
@@ -137,6 +146,12 @@ def ingest_ects_catalog(cursor: DBCursor, url: str, major_id: int) -> None:
         if not table:
             continue
 
+        # Hours and the course card link are read by column position, so a reordered or new column would store wrong
+        # numbers without any other error.
+        headers = tuple(th.get_text(strip=True) for th in table.find_all("th"))
+        if headers != EXPECTED_TABLE_HEADERS:
+            raise CatalogLayoutError(f"semester {semester} table columns {headers}, expected {EXPECTED_TABLE_HEADERS}")
+
         print(f"\n--- SEMESTER {semester} | {'Obligatory' if is_obligatory else 'Elective'} ---")
 
         # Find the tbody element and all rows within it (courses are set in table)
@@ -148,25 +163,30 @@ def ingest_ects_catalog(cursor: DBCursor, url: str, major_id: int) -> None:
             # The flag is not reset: every later row in this section is treated as elective too.
             if "elective-group-row" in row.get("class", []):
                 is_obligatory = False
-
-            # Skip rows that don't have enough cells to extract data
-            cells = row.find_all("td")
-            if len(cells) < 8:
                 continue
+
+            # Any other row is a course. One the parser cannot read would be left out, and the sync would then delete
+            # the stored course, so it stops the major instead.
+            cells = row.find_all("td")
+            row_text = row.get_text(" ", strip=True)
+            if len(cells) < 8:
+                raise CatalogLayoutError(f"semester {semester}: row with {len(cells)} cells: {row_text!r}")
 
             # 1. Name and code, found by their CSS classes rather than position
             name_span = cells[0].find("span", class_="course-name")
             code_span = cells[0].find("span", class_="course-code")
 
             if not name_span or not code_span:
-                continue
+                raise CatalogLayoutError(f"semester {semester}: course name or code not marked: {row_text!r}")
 
             subject_name = name_span.get_text(strip=True)
             subject_code = code_span.get_text(strip=True)
 
             # 2. Extract ECTS points
             ects_text = cells[1].get_text(strip=True)
-            ects = int(ects_text) if ects_text.isdigit() else 0
+            if not ects_text.isdigit():
+                raise CatalogLayoutError(f"semester {semester}: ECTS {ects_text!r} is not a whole number: {row_text!r}")
+            ects = int(ects_text)
 
             # 3. Extract Hours and Exam info
             hours, has_exam = parse_row_hours(cells)
@@ -197,6 +217,40 @@ def ingest_ects_catalog(cursor: DBCursor, url: str, major_id: int) -> None:
                     "source_url": pdf_link,
                 }
             )
+
+    return courses
+
+
+def ingest_ects_catalog(cursor: DBCursor, url: str, major_id: int) -> None:
+    """Make the database hold exactly the courses on one major's catalog page.
+
+    The courses on the page are stored (inserted, or updated in place), then the major's courses this run did not write
+    are deleted, so courses dropped from the catalog disappear here too. A course still in the catalog is never deleted
+    and re-inserted, so rows that reference it stay. If the page cannot be downloaded, its layout has changed
+    (``CatalogLayoutError``), or it yields no courses (more likely a layout change than an empty catalog), the stored
+    courses are kept, a warning is printed and the rest of the ingestion continues.
+
+    Args:
+        cursor: Database cursor to run the SQL on.
+        url: Address of the major's catalog page.
+        major_id: Id of the major the courses belong to.
+    """
+    print(f"Fetching full catalog from: {url}")
+
+    try:
+        response = requests.get(url)
+        response.raise_for_status()
+    except requests.exceptions.RequestException as e:
+        print(f"Error fetching the catalog, keeping stored courses: {e}")
+        return
+
+    # Parsed first and stored only at the end, so a page that yields nothing
+    # never wipes the major's courses.
+    try:
+        courses = parse_ects_catalog(response.text)
+    except CatalogLayoutError as error:
+        print(f"Catalog layout changed, keeping stored courses: {error}")
+        return
 
     if not courses:
         print("\nWARNING: no courses found on the page (layout change?), keeping stored courses.")

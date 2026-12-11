@@ -1,15 +1,13 @@
 """Course card parser (``scrapers.pdf_course_cards``) on real course card PDFs.
 
-Each fixture's whole parse is compared with its ``<name>.expected.json``. A missing one is written from the current
-output and its test fails, so it is never accepted unchecked: check it against the PDF, then run again. To regenerate
-after a deliberate parser change, delete the files and run twice.
+Each fixture's whole parse is compared with its ``<name>.expected.json`` (see ``expected_output``).
 """
 
-import json
 from dataclasses import asdict
 from pathlib import Path
 
 import pytest
+from expected_output import assert_matches_expected
 
 from scrapers.pdf_course_cards import (
     STAFF_SECTION,
@@ -21,17 +19,6 @@ from scrapers.pdf_course_cards import (
 
 COURSE_CARDS_DIR = Path(__file__).parent / "fixtures" / "course_cards"
 COURSE_CARD_NAMES = ["zwykla", "cel-w-tresci", "wf-letni-bez-osob", "wykladowcy-na-2-stronie", "po-angielsku"]
-
-
-def assert_matches_expected(parser_output: dict, expected_file: Path) -> None:
-    """Compare a parse with its expected-output file; a missing file is written and fails the test."""
-    # No expected file yet: save the current output as one, but fail, so it is checked by hand before it counts.
-    if not expected_file.exists():
-        # ensure_ascii=False keeps Polish letters readable in the file instead of escape codes.
-        expected_file.write_text(json.dumps(parser_output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        pytest.fail(f"{expected_file.name} written: check it against its source, then run again")
-    # Any changed character in any section makes the dicts differ; pytest then shows where.
-    assert parser_output == json.loads(expected_file.read_text(encoding="utf-8"))
 
 
 # Runs the test once per card name: five tests, reported as test_course_card_parses_as_expected[zwykla] etc.

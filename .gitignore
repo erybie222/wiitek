@@ -10,3 +10,6 @@ project_plan.md
 CLAUDE.md
 eval/runs/
 eval/results/
+.agents/
+.claude/
+docs
