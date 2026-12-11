@@ -18,12 +18,16 @@ jobs:
       - name: Install dependencies (fails if uv.lock is out of date)
         run: uv sync --locked
 
-      # The repository has no tests, so this is what catches a broken import
-      # in code nobody ran after a refactor (scrapers, ingestion, the chat).
+      # Catches a broken import in code no test runs after a refactor (the
+      # chat, the eval, the ingestion entry point).
       - name: Every module imports
         run: uv run python -c "import main, app, run_ingestion, clean_db, eval.run_eval, eval.calibrate_judges"
         env:
           PYTHONPATH: src
+
+      # The parsers on saved source files: no database, network or API key.
+      - name: Parser tests
+        run: uv run pytest
 
       - name: Judge prompts fill in
         run: uv run python -m eval.check_prompt_formatting

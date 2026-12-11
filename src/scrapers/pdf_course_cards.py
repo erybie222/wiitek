@@ -382,8 +382,9 @@ def load_course_card(session: requests.Session, url: str, cache_dir: Path) -> tu
         now (False: read from the cache).
 
     Raises:
-        CourseCardUnavailableError: The link is not a course card link, the download failed, the PDF cannot be read or
-            has no known section.
+        CourseCardUnavailableError: The link is not a course card link, the download failed, the PDF cannot be read, has
+            no known section, or has a heading the parser does not know (stored sections are kept rather than losing the
+            one whose heading was renamed).
     """
     path = cached_pdf_path(url, cache_dir)
     if path is None:
@@ -396,9 +397,26 @@ def load_course_card(session: requests.Session, url: str, cache_dir: Path) -> tu
         parsed = parse_course_card(path)
     except Exception as error:  # pdfminer raises many different exceptions on a damaged file
         raise CourseCardUnavailableError(f"unreadable PDF ({type(error).__name__}: {error})") from error
+    reject_unusable_card(parsed)
+    return parsed, downloaded
+
+
+def reject_unusable_card(parsed: ParsedCourseCard) -> None:
+    """Raise when a parse must not replace the card's stored sections.
+
+    Args:
+        parsed: What ``parse_course_card`` read from one PDF.
+
+    Raises:
+        CourseCardUnavailableError: The PDF has no known section, or has a heading the parser does not know.
+    """
     if not parsed.sections:
         raise CourseCardUnavailableError("no known section heading in the PDF")
-    return parsed, downloaded
+    # A heading renamed in the template would otherwise drop its text, and the run would delete the stored section.
+    if parsed.unknown_headings:
+        raise CourseCardUnavailableError(
+            "unknown section heading(s), template changed? " + ", ".join(repr(h) for h in parsed.unknown_headings)
+        )
 
 
 def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DIR) -> None:
@@ -422,7 +440,6 @@ def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DI
     parsed_by_url: dict[str, ParsedCourseCard | None] = {}
     files = Counter()
     sections_per_name = Counter()
-    unknown_headings = Counter()
     courses_per_language = Counter()
     skipped: list[str] = []
     without_last_section: list[str] = []
@@ -443,7 +460,6 @@ def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DI
             files["downloaded" if downloaded else "from cache"] += 1
             empty_sections += len(parsed.empty_sections)
             repeated_sections += len(parsed.repeated_sections)
-            unknown_headings.update(parsed.unknown_headings)
             if not parsed.reached_last_section:
                 without_last_section.append(url)
             if parsed.language is None:
@@ -480,11 +496,6 @@ def ingest_course_cards(cursor: DBCursor, cache_dir: Path = COURSE_CARD_CACHE_DI
         f"  Left out: {empty_sections} empty sections, {repeated_sections} repeating an earlier section of their "
         f"PDF; {sections_removed} stored sections no longer in their PDF removed."
     )
-    if unknown_headings:
-        print(
-            "  Unknown headings (their text not stored): "
-            + ", ".join(f"{h!r} ×{n}" for h, n in unknown_headings.items())
-        )
     if without_last_section:
         print(f"  WARNING: {len(without_last_section)} PDFs never reached '{LAST_SECTION_HEADING}' — check that no")
         print("  workload-table numbers ended up in their last section:")
