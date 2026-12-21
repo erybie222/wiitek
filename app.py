@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import base64
 import html
+import math
 import re
 import sys
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Lock
 from urllib.parse import unquote
 
 import streamlit as st
@@ -41,6 +43,12 @@ from config import AgentSettings
 STYLE_PATH = _ROOT / "ui" / "style.css"
 # The "[W]" logo: sidebar brand, the assistant's avatar and the browser tab icon.
 LOGO_PATH = _ROOT / "ui" / "logo.png"
+
+# Every question costs money at OpenAI, so a public chat needs limits. There is no login, so a "user" is one browser
+# session: reloading the page starts a new one with its own count, and the limit for the whole app is what bounds the cost.
+MAX_QUESTIONS_PER_HOUR_IN_SESSION = 10
+MAX_QUESTIONS_PER_DAY_IN_APP = 100
+MAX_CHARACTERS_PER_QUESTION = 500
 
 # The page's own labels, per interface language.
 UI_TEXT = {
@@ -65,6 +73,9 @@ UI_TEXT = {
         "searched": "Przeszukano dane: {topics}",
         "no_tools": "Odpowiedź bez sięgania do danych",
         "failed": "Nie udało się odpowiedzieć",
+        "limit_reached": "Limit pytań wyczerpany",
+        "hourly_limit": "Limit to {limit} pytań na godzinę. Następne pytanie możesz zadać za {minutes} min.",
+        "daily_limit": "Wszyscy użytkownicy razem wykorzystali dzienny limit pytań. Spróbuj ponownie później.",
         "sources": "Źródła",
         "ects_card": "Karta ECTS",
         "thresholds": "Progi punktowe (PDF)",
@@ -94,6 +105,9 @@ UI_TEXT = {
         "searched": "Searched: {topics}",
         "no_tools": "Answered without the data",
         "failed": "Could not answer",
+        "limit_reached": "Question limit reached",
+        "hourly_limit": "The limit is {limit} questions per hour. You can ask the next one in {minutes} min.",
+        "daily_limit": "All users together have used up the daily question limit. Please try again later.",
         "sources": "Sources",
         "ects_card": "ECTS card",
         "thresholds": "Admission thresholds (PDF)",
@@ -185,6 +199,48 @@ def get_agent() -> CompiledStateGraph:
         CompiledStateGraph: The agent from ``build_agent``.
     """
     return build_agent(AgentSettings())
+
+
+@st.cache_resource
+def get_app_question_times() -> tuple[list[datetime], Lock]:
+    """Return when questions were asked in the whole app, one list shared between all browser sessions.
+
+    Kept in process memory, so a restart of the app empties it.
+
+    Returns:
+        tuple[list[datetime], Lock]: The times, oldest first, and the lock to hold while reading or changing them.
+    """
+    return [], Lock()
+
+
+def count_question_or_refuse(text: dict[str, str]) -> str | None:
+    """Count a question towards both limits, or say why it cannot be asked now.
+
+    Call it before asking the agent: a question that fails halfway may have cost money too. A refused question is not
+    counted.
+
+    Args:
+        text: The interface language's labels (``UI_TEXT``).
+
+    Returns:
+        str | None: None when the question may be asked, else the message for the user, e.g. "Limit to 10 pytań na
+            godzinę. Następne pytanie możesz zadać za 12 min."
+    """
+    now = datetime.now()
+    one_hour, one_day = timedelta(hours=1), timedelta(days=1)
+    session_question_times = st.session_state.session_question_times
+    session_question_times[:] = [asked_at for asked_at in session_question_times if now - asked_at < one_hour]
+    if len(session_question_times) >= MAX_QUESTIONS_PER_HOUR_IN_SESSION:
+        minutes_to_wait = math.ceil((session_question_times[0] + one_hour - now) / timedelta(minutes=1))
+        return text["hourly_limit"].format(limit=MAX_QUESTIONS_PER_HOUR_IN_SESSION, minutes=minutes_to_wait)
+    app_question_times, lock = get_app_question_times()
+    with lock:
+        app_question_times[:] = [asked_at for asked_at in app_question_times if now - asked_at < one_day]
+        if len(app_question_times) >= MAX_QUESTIONS_PER_DAY_IN_APP:
+            return text["daily_limit"]
+        app_question_times.append(now)
+    session_question_times.append(now)
+    return None
 
 
 def tool_calls_of(messages: list[BaseMessage]) -> list[dict]:
@@ -377,6 +433,8 @@ def current_turns() -> list[dict]:
 def answer_question(question: str, language: str) -> None:
     """Ask the agent within the open conversation, store the turn and show the answer.
 
+    Over a question limit the agent is not asked and nothing is stored; the user sees which limit it was.
+
     The turn is stored as soon as the agent has answered, before anything is drawn: a click elsewhere during the wait
     (another conversation, the language) reruns the page at the next drawing call, and the answer must survive it.
 
@@ -388,6 +446,10 @@ def answer_question(question: str, language: str) -> None:
     turns = current_turns()
     show_question(question)
     with st.chat_message("assistant", avatar=str(LOGO_PATH)):
+        refusal_message = count_question_or_refuse(text)
+        if refusal_message:
+            st.warning(refusal_message, title=text["limit_reached"])
+            return
         with st.status(f":shimmer[{text['searching']}]", type="compact") as status:
             try:
                 messages = ask(get_agent(), question, st.session_state.current)
@@ -520,7 +582,7 @@ def show_welcome(language: str) -> str | None:
     )
     # Inside a container the chat input sits here, under the heading, instead of at the bottom of the page.
     with st.container():
-        question = st.chat_input(text["input"], key="welcome_input")
+        question = st.chat_input(text["input"], key="welcome_input", max_chars=MAX_CHARACTERS_PER_QUESTION)
     st.html(f'<div class="wt-examples-label">{text["examples"]}</div>')
     columns = st.columns(2)
     for number, (icon, topic, example) in enumerate(EXAMPLES[language]):
@@ -544,6 +606,7 @@ def main() -> None:
     st.html(f"<style>{STYLE_PATH.read_text(encoding='utf-8')}</style>")
     if "conversations" not in st.session_state:
         st.session_state.conversations = {}  # thread_id -> {"started": datetime, "turns": [...]}
+        st.session_state.session_question_times = []  # when this session asked its questions, oldest first
         start_new_conversation()
     # The language control is drawn in the sidebar below; its value from the previous run is already in the state.
     language = st.session_state.get("ui_language", LANGUAGES[0])
@@ -555,7 +618,10 @@ def main() -> None:
         st.html(f'<div class="wt-chat-title">{html.escape(turns[0]["question"])}</div>')
         for turn in turns:
             show_turn(turn, language)
-        question = st.chat_input(UI_TEXT[language]["follow_up"], submit_mode="disable") or question
+        question = (
+            st.chat_input(UI_TEXT[language]["follow_up"], submit_mode="disable", max_chars=MAX_CHARACTERS_PER_QUESTION)
+            or question
+        )
     else:
         # In a placeholder, so it can be cleared at once when the conversation starts: otherwise the welcome screen
         # stays on the page, greyed out, until the answer is done.

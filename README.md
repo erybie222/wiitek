@@ -106,6 +106,10 @@ conversation. Under each answer its cited sources are shown as cards; above it, 
 database tools the agent called, which helps when an answer looks wrong. The look is set by
 `.streamlit/config.toml` (theme) and `ui/style.css`.
 
+To bound the OpenAI cost, the browser chat takes 10 questions per hour in one browser tab, 100 per day
+in the whole app, and at most 500 characters per question (constants at the top of `app.py`). The counts
+are kept in memory: reloading the page resets the tab's, restarting the app resets both.
+
 Or in the terminal:
 
 ```bash
