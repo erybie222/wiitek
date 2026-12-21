@@ -33,6 +33,8 @@ def get_pool() -> ConnectionPool:
             min_size=1,
             max_size=10,
             open=True,
+            # A hosted database that sleeps when idle drops its connections; replace a dead one before lending it.
+            check=ConnectionPool.check_connection,
         )
         _pool = pool
     return pool
