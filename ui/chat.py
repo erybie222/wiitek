@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import logging
 
 import streamlit as st
 from langchain_core.messages import BaseMessage
@@ -15,6 +16,8 @@ from ui.conversations import current_turns
 from ui.question_limits import count_question_or_refuse
 from ui.sources import linkable, split_sources
 from ui.texts import TOOL_TOPICS, UI_TEXT
+
+logger = logging.getLogger(__name__)
 
 
 @st.cache_resource
@@ -154,10 +157,12 @@ def answer_question(question: str, language: str) -> None:
         with st.status(f":shimmer[{text['searching']}]", type="compact") as status:
             try:
                 messages = ask(get_agent(), question, st.session_state.current)
-            # No database, no API key, an API error: whatever it is, the user gets a message, not a stack trace.
-            except Exception as error:
+            # No database, no API key, an API error: the details can name the database host or part of the key, so they
+            # go to the server's log and the user gets a general message.
+            except Exception:
+                logger.exception("The agent failed to answer")
                 status.update(label=text["failed"], state="error")
-                st.error(str(error), title=text["failed"])
+                st.error(text["failed_advice"], title=text["failed"])
                 return
             answer, tool_calls = messages[-1].content, tool_calls_of(messages)
             turns.append({"question": question, "answer": answer, "tool_calls": tool_calls})
