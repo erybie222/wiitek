@@ -246,7 +246,9 @@ def search_ects_cards(
         query: What to look for, in your own words: the topic, or the kind of information the user wants.
         course_name: Optional, for a course the user named: a substring of its Polish catalog name (case- and
             diacritic-insensitive). It does not translate, so leave it unset — and put the name in query — for a name in
-            another language, an abbreviation or a group of electives; the search matches meaning across languages.
+            another language, an abbreviation or a group of electives; the search matches meaning across languages. The
+            name never includes the major: "Wave Optics on Applied Photonics" is the course Wave Optics on the major
+            Applied Photonics.
         major_name: Optional major: Polish name, or the English name of an English-taught major (case- and
             diacritic-insensitive).
         semester: Optional semester (1..8).
