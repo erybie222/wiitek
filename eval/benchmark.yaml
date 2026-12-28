@@ -511,12 +511,14 @@ kadra_i_jednostki:
       - tool: get_department
         args: { name: "Instytut Teleinformatyki" }
 
+  # Until December 2026 Informator listed no units under this institute (hence the id);
+  # the data fetched on 2026-12-11 has two.
   - id: dept-edge-brak-podjednostek
     question: "Jakie zakłady wchodzą w skład Instytutu Telekomunikacji Multimedialnej?"
     entities: { jednostka: "Instytut Telekomunikacji Multimedialnej" }
-    expected_data: { children: [] }
-    expected_answer: "Żadne — według aktualnego drzewa organizacyjnego Informatora Instytut Telekomunikacji Multimedialnej nie ma podległych zakładów w WIiT."
-    edge_case: "pusta lista podjednostek — nie mylić z brakiem danych"
+    expected_data:
+      children: ["Zakład Systemów Elektronicznych i Telekomunikacyjnych", "Zakład Systemów Multimedialnych"]
+    expected_answer: "Dwa: Zakład Systemów Elektronicznych i Telekomunikacyjnych oraz Zakład Systemów Multimedialnych."
     source: *informator
     expected_calls:
       - tool: get_department
