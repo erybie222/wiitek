@@ -13,8 +13,9 @@ that reaches a model —
 ``eval/judge_calibration.yaml``. Matching ignores case, Polish diacritics and
 line breaks, since a phrase wrapped across two prompt lines still leaks.
 
-Exact domain vocabulary the agent must pass to a tool is not leakage — it
-reveals a spelling, not an answer — and is listed in ``ALLOWED_VOCABULARY``.
+Exact domain vocabulary the agent must pass to a tool, and the everyday Polish
+words for the fixed codes, are not leakage — they reveal a spelling, not an
+answer — and are listed in ``ALLOWED_VOCABULARY``.
 
 Usage:
     uv run python -m eval.check_leakage      # exit code 1 when anything leaks
@@ -61,6 +62,8 @@ ALLOWED_VOCABULARY = {
     "full-time",
     "part-time",
     "bachelor-of-engineering",  # fixed codes
+    "stacjonarne",  # the everyday Polish words for the codes full-time
+    "pierwszego stopnia",  # and bachelor-of-engineering
     "wiit",
     # ECTS card section names: the `section` vocabulary of search_ects_cards, listed in its docstring.
     "wymagania wstepne",
