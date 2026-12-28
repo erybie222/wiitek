@@ -8,7 +8,6 @@ run_ingestion.py       loads all data into the database
 clean_db.py            deletes all loaded data, keeps the tables
 agent.py               builds the agent and asks it a question
 templates.py           all prompts: the agent's and the evaluation judges'
-language.py            detects questions in neither Polish nor English
 config.py              settings read from .env
 embeddings.py          vectors of the ECTS card sections
 scrapers/              one scraper per data source
@@ -69,8 +68,8 @@ course, major, semester or section, so "which course covers 3D graphics?" finds 
 when it uses other words.
 
 Its rules are in the system prompt in `templates.py`: cite the source, ask when a name is ambiguous,
-refuse questions outside WIiT. It answers in Polish or English, following the question; a question in
-any other language is answered in English.
+refuse questions outside WIiT. It answers in Polish or English, following the question; to a
+question in any other language it replies, in English, that it supports only these two.
 
 ## Manage the database
 
